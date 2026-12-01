@@ -44,7 +44,7 @@
     "tar-stream": "^3.2.2",
     "tsx": "^4.19.0",
     "typescript": "^5.8.3",
-    "typescript-eslint": "^8.73.0",
+    "typescript-eslint": "^8.74.0",
     "vite": "^8.3.8",
     "vitest": "^5.1.0",
     "wdio-obsidian-reporter": "^3.5.0",
