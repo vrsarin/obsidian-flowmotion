@@ -51,7 +51,7 @@
     "wdio-obsidian-service": "^3.5.0"
   },
   "overrides": {
-    "minimatch": "^11.0.9",
+    "minimatch": "^11.0.10",
     "eslint-plugin-n": "^18.5.0",
     "@microsoft/eslint-plugin-sdl": {
       "eslint": "$eslint"
