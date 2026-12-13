@@ -153,7 +153,7 @@ function exportAction(create: ElementFactory, wrap: HTMLElement, model: Model, o
 }
 
 /** Export the current diagram as a PNG without loading remote assets or sending content anywhere. */
-function exportPngAction(create: ElementFactory, wrap: HTMLElement, model: Model, opts: MountOptions): () => void {
+function exportPngAction(create: ElementFactory, wrap: HTMLElement, model: Model, opts: MountOptions, time: () => number): () => void {
   const doc = wrap.ownerDocument;
   const win = doc.defaultView ?? window;
   const error = create('div');
@@ -164,7 +164,7 @@ function exportPngAction(create: ElementFactory, wrap: HTMLElement, model: Model
   return () => {
     error.hidden = true;
     const theme = opts.theme === 'light' || opts.theme === 'dark' ? opts.theme : snapshotObsidianTheme(wrap);
-    const source = new Blob([renderSvg(model, { theme, idPrefix: `fm-export-${++counter}` })], { type: 'image/svg+xml' });
+    const source = new Blob([renderSvg(model, { theme, idPrefix: `fm-export-${++counter}`, at: time() })], { type: 'image/svg+xml' });
     const sourceUrl = win.URL.createObjectURL(source);
     const image = new win.Image();
     image.onerror = () => {
@@ -547,7 +547,7 @@ export function mountModel(container: HTMLElement, model: Model, opts: MountOpti
   if (showPlayer && controls === 'auto') { stage.append(progress); added.push(progress); } else progress.remove();
 
   const exportSvg = exportAction(create, stage, model, opts);
-  const exportPng = exportPngAction(create, stage, model, opts);
+  const exportPng = exportPngAction(create, stage, model, opts, () => player.t);
 
   // Keyboard: works while the diagram has focus, so typing in the note never triggers it.
   wrap.tabIndex = 0;

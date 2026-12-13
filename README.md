@@ -69,7 +69,7 @@ That's it. Create a note and paste a diagram from the example above.
 3. Choose **Inline diagram**.
 4. Edit the text. The preview updates as you type.
 
-To edit a diagram's text, choose **Source** or **Split** from the buttons under the diagram, or from its right-click menu. Edits save as you type. To use the web editor, choose **Web editor**.
+To edit a diagram's text, choose **Source** or **Split** from the buttons under the diagram, or from its right-click menu. Edits save as you type.
 
 Select **SVG ↓** on a diagram to download an animated SVG. To play one storyboard beat at a time, add `interactive: true` to its definition or `src:` block, then select **Next** for each beat.
 
@@ -114,12 +114,12 @@ For a dotted storyboard connector, set `line: dotted` on the arrow element. The 
 
 The Obsidian plugin renders `.flow` files in View, Source, and Split modes. Source and Split are editable with CodeMirror 6, and changes save as you type.
 
-To edit in the browser instead, choose **Open web editor**, edit the file there, then download it and replace the vault copy. The editor address is configurable in **Settings → FlowMotion → Web editor** and defaults to `https://flowmotion.app/editor`. FlowMotion does not send diagram content when opening the editor. Replacement validates the downloaded file, asks before writing, and keeps an undoable copy in Obsidian's trash.
+A separate web editor is optional and off by default. Turn on **Settings → FlowMotion → Web editor → Enable web editor** and set its address (default `http://localhost:8080`). Then choose **Open web editor**, edit the file there, download it, and replace the vault copy. FlowMotion does not send diagram content when opening the editor. Replacement validates the downloaded file, asks before writing, and keeps an undoable copy in Obsidian's trash.
 
 ## Upgrading to 2.0
 
 - The Monaco editor, the draw.io editor, and their add-ons are removed.
-- The ✎ Edit window and the commands New diagram, New draw.io diagram, Format diagram, and Format diagram block are removed. Use Source or Split, or the web editor, instead.
+- The ✎ Edit window and the commands New diagram, New draw.io diagram, Format diagram, and Format diagram block are removed. Use Source or Split instead.
 - draw.io diagrams are no longer supported in 2.0. A draw.io source fails with the same error view as any other unsupported input. To keep rendering them, stay on v1.0.5.
 - 2.0 is designed for desktop and phone.
 

@@ -80,12 +80,12 @@ describe('source-only card (S07) and status (S12)', () => {
     const onBack = vi.fn();
     const host = document.createElement('div');
     document.body.append(host);
-    const card = mountSource(host, 'a\nb\nc', { errorLine: 2, firstLine: 10, onBack });
+    const { card } = mountSource(host, 'a\nb\nc', { errorLine: 2, firstLine: 10, onBack });
     expect(card.querySelectorAll('.fm-line-error')).toHaveLength(1);
     expect(card.querySelector('.fm-line-error')!.getAttribute('aria-current')).toBe('true');
     card.querySelector<HTMLButtonElement>('.fm-link-btn')!.click();
     expect(onBack).toHaveBeenCalledOnce();
-    const plain = mountSource(host, 'x');
+    const { card: plain } = mountSource(host, 'x');
     expect(plain.querySelector('.fm-line-error')).toBeNull();
     const { card: vc, mounted } = await view(ANIMATED, { badge: 'flowchart' });
     mounted.show('source');

@@ -1,7 +1,7 @@
 import { Notice, setIcon, TextFileView, type TFile, type WorkspaceLeaf } from "obsidian";
 import { renderError } from "./error-view";
 import { buildModel } from "../model";
-import { mountSource, mountView, type ViewMounted } from "../runtime/views";
+import { mountSource, mountView, type SourceMounted, type ViewMounted } from "../runtime/views";
 import { isTextSource } from "../text/parse";
 import { createCodeMirrorEditor } from "./cm-editor";
 import {
@@ -22,6 +22,8 @@ export interface FlowViewOptions {
   switcher: SwitcherStyle;
   keyHints: boolean;
   largerControls: boolean;
+  /** Offer the separate web editor. */
+  webEditor: boolean;
   /** The view a file was last shown in (View when none). */
   viewFor(path: string): ViewMode;
   /** Remember the view for a file. */
@@ -37,6 +39,10 @@ export interface FlowViewOptions {
 export class FlowView extends TextFileView {
   private readonly body: HTMLElement;
   private mounted?: ViewMounted;
+  /** The editor shown when there is no diagram to draw (an error, or an empty file). */
+  private sourceOnly?: SourceMounted;
+  /** Where the cursor was in that editor, so typing carries on once the file draws. */
+  private resume?: { cursor: number; focus: boolean };
   private currentTime = 0;
   private timelineKey?: string;
   private text = "";
@@ -88,6 +94,7 @@ export class FlowView extends TextFileView {
    *  saved later, it would be written over whichever file the tab shows next. */
   async onUnloadFile(file: TFile) {
     this.mounted?.flush();
+    this.sourceOnly?.flush();
     await super.onUnloadFile(file);
   }
   setViewData(data: string, _clear: boolean) {
@@ -98,9 +105,17 @@ export class FlowView extends TextFileView {
     this.text = "";
     this.currentTime = 0;
     this.timelineKey = undefined;
+    this.resume = undefined;
+    this.closeViews();
+    this.body.empty();
+  }
+
+  /** Remove whatever is mounted. Each saves anything still being typed first. */
+  private closeViews() {
     this.mounted?.destroy();
     this.mounted = undefined;
-    this.body.empty();
+    this.sourceOnly?.destroy();
+    this.sourceOnly = undefined;
   }
 
   /** Text typed in Source or Split: keep it as the file's data and let Obsidian write it. A file that failed to draw redraws as soon as the text builds. */
@@ -110,7 +125,7 @@ export class FlowView extends TextFileView {
     this.requestSave();
     if (fixing)
       void buildModel(text).then(
-        () => { if (this.text.replace(/\n$/, "") === text) void this.render(); },
+        () => { if (owner === this.file && this.text.replace(/\n$/, "") === text) void this.render(); },
         () => undefined, // still broken: keep editing
       );
   }
@@ -126,11 +141,36 @@ export class FlowView extends TextFileView {
     this.syncModeActions(mode);
   }
 
+  private editorAction(path: string): (() => void) | undefined {
+    return this.opts.webEditor ? () => this.opts.openEditor(path) : undefined;
+  }
+
+  private openSourceEditor(text: string, line?: number, onBack?: () => void, editState?: { cursor: number; focus: boolean }) {
+    const owner = this.file;
+    const path = owner?.path ?? "";
+    this.sourceOnly = mountSource(this.body, text, {
+      createEl,
+      icon: setIcon,
+      sourceLabel: this.opts.sourceLabel(path),
+      errorLine: line,
+      editState,
+      plainSource: isTextSource(text),
+      createEditor: createCodeMirrorEditor,
+      onSourceChange: (t) => this.edit(owner, t, true),
+      onCopySource: (t) => this.opts.copySource(t),
+      onOpenEditor: this.editorAction(path),
+      onBack,
+    });
+  }
+
   private async render() {
     const mine = ++this.seq;
     this.currentTime = this.mounted?.currentTime ?? this.currentTime;
-    this.mounted?.destroy(); // saves anything still being typed
-    this.mounted = undefined;
+    if (this.sourceOnly) {
+      const at = this.sourceOnly.editState();
+      this.resume = at?.focus ? at : undefined;
+    }
+    this.closeViews(); // saves anything still being typed
     const text = this.text;
     const owner = this.file;
     let model;
@@ -144,31 +184,28 @@ export class FlowView extends TextFileView {
     }
     if (mine !== this.seq) return; // a newer load superseded this one
     this.body.empty();
+    const resume = this.resume;
+    this.resume = undefined;
     if (failed) {
       const path = this.file?.path ?? "";
-      renderError(this.body, error, {
-        file: this.file?.name,
-        source: text,
-        icon: setIcon,
-        onOpenEditor: () => this.opts.openEditor(path),
-        onShowSource: (line) => {
-          this.body.empty();
-          mountSource(this.body, text, {
-            createEl,
-            icon: setIcon,
-            sourceLabel: this.opts.sourceLabel(path),
-            errorLine: line,
-            plainSource: isTextSource(text),
-            createEditor: createCodeMirrorEditor,
-            onSourceChange: (t) => this.edit(owner, t, true),
-            onCopySource: () => this.opts.copySource(this.text),
-            onOpenEditor: () => this.opts.openEditor(path),
-            onBack: () => void this.render(),
-          });
-        },
-      });
-    } else if (!model)
-      this.body.createDiv({ cls: "fm-flow-empty", text: "This file is empty." });
+      // Back closes the editor first, so the redraw shows the error card and does not reopen it.
+      const showSource = (line?: number, editState?: { cursor: number; focus: boolean }) => {
+        this.body.empty();
+        this.openSourceEditor(text, line, () => { this.closeViews(); void this.render(); }, editState);
+      };
+      if (resume) showSource(undefined, resume); // still being typed in: keep the editor open
+      else
+        renderError(this.body, error, {
+          file: this.file?.name,
+          source: text,
+          icon: setIcon,
+          onOpenEditor: this.editorAction(path),
+          onShowSource: (line) => showSource(line),
+        });
+    } else if (!model) {
+      this.body.createDiv({ cls: "fm-flow-empty", text: "This file is empty. Type a diagram below." });
+      this.openSourceEditor(text, undefined, undefined, resume);
+    }
     else {
       const nextTimelineKey = JSON.stringify({
         scenes: model.timeline.scenes?.length ?? 1,
@@ -188,7 +225,9 @@ export class FlowView extends TextFileView {
         speed:
           model.animation.speed !== 1 ? model.animation.speed : this.opts.speed,
         initialTime: this.currentTime,
-        mode: this.opts.viewFor(path),
+        // Someone typing in the editor stays in it when the text first draws.
+        mode: resume ? "source" : this.opts.viewFor(path),
+        editState: resume,
         switcher: this.opts.switcher,
         keyHints: this.opts.keyHints,
         largerControls: this.opts.largerControls,
@@ -203,8 +242,8 @@ export class FlowView extends TextFileView {
         onSourceChange: (t) => this.edit(owner, t),
         rebuild: (t) => buildModel(t),
         plainSource: isTextSource(text),
-        onCopySource: () => this.opts.copySource(this.text),
-        onOpenEditor: () => this.opts.openEditor(path),
+        onCopySource: (t) => this.opts.copySource(t),
+        onOpenEditor: this.editorAction(path),
         onRevealSource: () => this.opts.revealFile(path),
         sourceLabel: this.opts.sourceLabel(path),
         onReplaceFile: () => this.opts.replaceFile(path),
@@ -215,7 +254,6 @@ export class FlowView extends TextFileView {
 
   async onClose() {
     this.seq++;
-    this.mounted?.destroy();
-    this.mounted = undefined;
+    this.closeViews();
   }
 }

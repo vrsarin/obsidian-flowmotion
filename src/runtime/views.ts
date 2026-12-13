@@ -70,7 +70,8 @@ export interface ViewOptions extends Omit<MountOptions, 'slots'> {
   onEditState?: (s: { cursor: number; focus: boolean }) => void;
   /** Wait before saving and redrawing after typing stops (ms). Default 600. */
   editDelay?: number;
-  onCopySource?: () => void;
+  /** Receives the text as it is now, including edits made in this card. */
+  onCopySource?: (text: string) => void;
   onOpenEditor?: () => void;
   onRevealSource?: () => void;
   onCopyEmbed?: () => void;
@@ -112,7 +113,7 @@ const taskFor = (m: ViewMode): Task => TASKS.find((t) => t.id === m)!;
 const SPLIT_DEFAULT = 40, SPLIT_MIN = 20, SPLIT_MAX = 80, SPLIT_STEP = 5;
 
 /** How an editable source pane reports back to its card. */
-interface EditHooks { onChange(text: string): void; onBlur(): void; track(editor: SourceEditor): void }
+interface EditHooks { onChange(text: string): void; onBlur(): void; track(editor: SourceEditor): void; current(): string }
 
 function sourcePane(create: ElementFactory, text: string, opts: ViewOptions, icon?: IconFactory, status?: string, hooks?: EditHooks): HTMLElement {
   const makeEditor = hooks && opts.onSourceChange ? opts.createEditor : undefined;
@@ -131,7 +132,7 @@ function sourcePane(create: ElementFactory, text: string, opts: ViewOptions, ico
   badgeText.textContent = editable ? 'Editable' : 'Read-only';
   badge.append(badgeText);
   badge.classList.toggle('is-editable', editable);
-  badge.title = editable ? 'Changes save to the file as you type.' : 'This view is read-only. Use the web editor to change the diagram.';
+  badge.title = editable ? 'Changes save to the file as you type.' : 'This view is read-only.';
   const spacer = create('span');
   spacer.className = 'fm-spacer';
   header.append(name, badge);
@@ -142,7 +143,8 @@ function sourcePane(create: ElementFactory, text: string, opts: ViewOptions, ico
     header.append(ok);
   }
   header.append(spacer);
-  if (opts.onCopySource) header.append(iconButton(create, 'Copy source', 'copy', opts.onCopySource, icon));
+  const copy = opts.onCopySource;
+  if (copy) header.append(iconButton(create, 'Copy source', 'copy', () => copy(hooks?.current() ?? text), icon));
   if (opts.onOpenEditor) {
     const edit = create('button');
     edit.type = 'button';
@@ -195,8 +197,18 @@ function sourcePane(create: ElementFactory, text: string, opts: ViewOptions, ico
   return pane;
 }
 
-/** Source-only card for an embed that cannot be drawn (Figma S07): the source with the error line marked and in view. */
-export function mountSource(container: HTMLElement, text: string, opts: ViewOptions & { onBack?: () => void } = {}): HTMLElement {
+export interface SourceMounted {
+  readonly card: HTMLElement;
+  /** Cursor position and focus now; undefined when the source is read-only. */
+  editState(): { cursor: number; focus: boolean } | undefined;
+  /** Save anything still waiting for the typing pause. */
+  flush(): void;
+  /** Save, then remove the editor and the card. */
+  destroy(): void;
+}
+
+/** Source-only card for a file that cannot be drawn (Figma S07): the source with the error line marked and in view. */
+export function mountSource(container: HTMLElement, text: string, opts: ViewOptions & { onBack?: () => void } = {}): SourceMounted {
   const create: ElementFactory = opts.createEl ?? ((tag) => container.createEl(tag));
   const card = create('div');
   card.className = 'fm-card fm-source-only';
@@ -215,6 +227,7 @@ export function mountSource(container: HTMLElement, text: string, opts: ViewOpti
     onChange: (t) => { current = t; if (timer !== undefined) win.clearTimeout(timer); timer = win.setTimeout(save, opts.editDelay ?? 600); },
     onBlur: save,
     track: (e) => { editor = e; },
+    current: () => current,
   });
   if (opts.onBack) {
     const back = create('button');
@@ -229,7 +242,17 @@ export function mountSource(container: HTMLElement, text: string, opts: ViewOpti
   const row = pane.querySelector<HTMLElement>('.fm-line-error');
   const pre = pane.querySelector<HTMLElement>('.fm-source');
   if (row && pre) pre.scrollTop = Math.max(0, row.offsetTop - pre.clientHeight / 2);
-  return card;
+  return {
+    card,
+    editState: () => (editor ? { cursor: editor.cursor(), focus: editor.hasFocus() } : undefined),
+    flush: save,
+    destroy() {
+      save();
+      editor?.destroy();
+      editor = undefined;
+      card.remove();
+    },
+  };
 }
 
 /** The "Which view do I need?" dialog (Figma S14): one tile per task, number keys choose, Esc closes. */
@@ -249,7 +272,7 @@ function helpDialog(create: ElementFactory, doc: Document, current: ViewMode, av
   h.textContent = 'Which view do I need?';
   const sub = create('p');
   sub.className = 'fm-muted';
-  sub.textContent = "Pick what you want to do. Each choice opens it right away. You can edit the text in Source and Split; the web editor is optional.";
+  sub.textContent = `Pick what you want to do. Each choice opens it right away. You can edit the text in Source and Split${available.has('editor') ? '; the web editor is optional' : ''}.`;
   titles.append(h, sub);
   const returnTo = doc.activeElement as HTMLElement | null;
   const close = () => {
@@ -446,8 +469,10 @@ export function mountView(container: HTMLElement, startModel: Model, startSource
       if (editTimer !== undefined) win.clearTimeout(editTimer);
       editTimer = win.setTimeout(() => { editTimer = undefined; save(); void refresh(); }, opts.editDelay ?? 600);
     },
-    onBlur: save,
+    // Leaving the editor cancels the typing pause, so redraw here too.
+    onBlur: () => { if (save()) void refresh(); },
     track: (e) => editors.add(e),
+    current: () => source,
   } : undefined;
 
   // Present mode HUD (S10): title · scene · beat, and how to leave.
@@ -658,7 +683,8 @@ export function mountView(container: HTMLElement, startModel: Model, startSource
     const more: MenuItem[] = [];
     if (opts.onEditBlock) more.push({ label: 'Edit block in note', icon: 'pencil', run: opts.onEditBlock });
     if (opts.onCopyPath) more.push({ label: 'Copy path of diagram file', icon: 'copy', run: opts.onCopyPath });
-    if (opts.onCopySource) more.push({ label: 'Copy source', icon: 'copy', run: opts.onCopySource });
+    const copy = opts.onCopySource;
+    if (copy) more.push({ label: 'Copy source', icon: 'copy', run: () => copy(source) });
     if (opts.onCopyEmbed) more.push({ label: 'Copy embed', icon: 'link', run: opts.onCopyEmbed });
     if (opts.onRevealSource) more.push({ label: 'Reveal file', icon: 'folder-open', run: opts.onRevealSource });
     if (inner) {

@@ -21,7 +21,7 @@ import { FLOW_TEMPLATE as STARTER } from "../core/template";
 import { buildModel, type Model } from "../model";
 import { chooseDiagramFile } from "./file-dialog";
 import { FLOW_EXT, FLOW_TEMPLATE, FLOW_VIEW, FlowView, type FlowViewOptions } from "./flowview";
-import { mountSource, mountView, type ViewMounted } from "../runtime/views";
+import { mountSource, mountView, type SourceMounted, type ViewMounted } from "../runtime/views";
 import {
   isViewMode,
   resolveControls,
@@ -47,7 +47,9 @@ interface Settings {
   viewHint: boolean;
   /** Times the diagram menu has been opened (counts toward retiring the hint). */
   menuUses: number;
-  /** Address of the separate web editor; opening it never sends diagram data. */
+  /** Offer the separate web editor. Off until the user turns it on. */
+  webEditor: boolean;
+  /** Address of the web editor; opening it never sends diagram data. */
   webEditorUrl: string;
   askBeforeOpening: boolean;
   /** The view each `.flow` file was last shown in, by vault path. */
@@ -63,12 +65,13 @@ const DEFAULTS: Settings = {
   largerControls: false,
   viewHint: true,
   menuUses: 0,
-  webEditorUrl: "https://flowmotion.app/editor",
+  webEditor: false,
+  webEditorUrl: "http://localhost:8080",
   askBeforeOpening: true,
   viewByFile: {},
 };
 
-type DisplayKey = "autoplay" | "speed" | "playbackControls" | "switcher" | "keyHints" | "largerControls";
+type DisplayKey = "autoplay" | "speed" | "playbackControls" | "switcher" | "keyHints" | "largerControls" | "webEditor";
 
 /** Name of the source format, for the badge in the card header: the diagram keyword for text formats ("flowchart"). */
 function formatName(text: string): string {
@@ -88,6 +91,10 @@ const inlineState = new Map<string, { mode: ViewMode; edit?: { cursor: number; f
 /** Owns one diagram's runtime; Obsidian calls onunload when the note view is destroyed. */
 class DiagramChild extends MarkdownRenderChild {
   private mounted?: ViewMounted;
+  /** The editor opened from the error card. */
+  private sourceOnly?: SourceMounted;
+  /** The latest save, so a redraw reads what was just typed. */
+  private saving: Promise<void> = Promise.resolve();
   private currentTime = 0;
   private timelineKey?: string;
   /** The view this block is in. Kept across redraws so an edit does not switch the view back. */
@@ -186,9 +193,24 @@ class DiagramChild extends MarkdownRenderChild {
   /** Draw again at the same position, for a changed file or setting. */
   async redraw() {
     this.currentTime = this.mounted?.currentTime ?? this.currentTime;
+    this.closeViews();
+    const mine = this.seq;
+    await this.saving;
+    if (mine !== this.seq) return; // unloaded, or a newer redraw took over
+    await this.render();
+  }
+
+  /** Remove whatever is mounted. Each saves anything still being typed first. */
+  private closeViews() {
     this.mounted?.destroy();
     this.mounted = undefined;
-    await this.render();
+    this.sourceOnly?.destroy();
+    this.sourceOnly = undefined;
+  }
+
+  private write(text: string): Promise<void> {
+    this.saving = this.saveText(text);
+    return this.saving;
   }
 
   private async readSource(): Promise<{
@@ -198,7 +220,7 @@ class DiagramChild extends MarkdownRenderChild {
   }> {
     this.filePath = undefined;
     const embed = parseEmbed(this.source);
-    if (!embed) return { text: this.source };
+    if (!embed) return { text: this.body };
     const dir = this.sourcePath.includes("/")
       ? this.sourcePath.slice(0, this.sourcePath.lastIndexOf("/"))
       : "";
@@ -223,7 +245,7 @@ class DiagramChild extends MarkdownRenderChild {
   }
 
   private embedSnippet(): string {
-    if (!this.filePath) return `\`\`\`flowmotion\n${this.source}\n\`\`\``;
+    if (!this.filePath) return `\`\`\`flowmotion\n${this.body}\n\`\`\``;
     const noteDir = this.sourcePath.includes("/") ? this.sourcePath.slice(0, this.sourcePath.lastIndexOf("/")) : "";
     const rel = relativePath(noteDir, this.filePath);
     const value = /[\s:#"']/.test(rel) ? JSON.stringify(rel) : rel;
@@ -262,6 +284,11 @@ class DiagramChild extends MarkdownRenderChild {
     }
   }
 
+  /** Opens the web editor for this diagram; undefined (no button) while it is turned off. */
+  private editorAction(from?: string): (() => void) | undefined {
+    return this.settings.webEditor ? () => this.openEditor(from ?? this.sourcePath) : undefined;
+  }
+
   /** Line offset for this block: embedded files are numbered from 1, inline blocks from their place in the note. */
   private lineOffset(): number {
     if (parseEmbed(this.source)) return 0;
@@ -271,7 +298,7 @@ class DiagramChild extends MarkdownRenderChild {
 
   private async render() {
     const mine = ++this.seq;
-    let text = this.source;
+    let text = this.body;
     let from: string | undefined;
     try {
       let view: import("../core/view").View | undefined;
@@ -319,7 +346,7 @@ class DiagramChild extends MarkdownRenderChild {
             if (k) inlineState.set(k, { mode });
           },
           createEditor: canEdit ? createCodeMirrorEditor : undefined,
-          onSourceChange: canEdit ? (t) => this.saveText(t) : undefined,
+          onSourceChange: canEdit ? (t) => this.write(t) : undefined,
           rebuild: canEdit ? async (t) => this.withView(await buildModel(t), view).model : undefined,
           plainSource: isTextSource(text),
           editState,
@@ -327,8 +354,8 @@ class DiagramChild extends MarkdownRenderChild {
             const k = this.stateKey();
             if (k) inlineState.set(k, { mode: this.mode, edit: s });
           },
-          onCopySource: () => void copyText(text),
-          onOpenEditor: () => this.openEditor(from ?? this.sourcePath),
+          onCopySource: (t) => void copyText(t),
+          onOpenEditor: this.editorAction(from),
           onRevealSource: from ? () => void this.app.workspace.openLinkText(from!, this.sourcePath) : undefined,
           onReplaceFile: this.filePath ? () => this.replaceFile(this.filePath!) : undefined,
           onCopyEmbed: () => void copyText(this.embedSnippet()),
@@ -383,7 +410,7 @@ class DiagramChild extends MarkdownRenderChild {
     const editable = !missing && (!!this.filePath || !parseEmbed(this.source));
     const showSource = (line?: number, editState?: { cursor: number; focus: boolean }) => {
       this.containerEl.empty();
-      mountSource(this.containerEl, text, {
+      this.sourceOnly = mountSource(this.containerEl, text, {
         createEl,
         icon: setIcon,
         sourceLabel: from ? from.split("/").pop() : "Inline block",
@@ -391,15 +418,21 @@ class DiagramChild extends MarkdownRenderChild {
         errorLine: line,
         plainSource: isTextSource(text),
         createEditor: editable ? createCodeMirrorEditor : undefined,
-        onSourceChange: editable ? (t) => this.saveText(t) : undefined,
+        onSourceChange: editable ? (t) => this.write(t) : undefined,
         editState,
         onEditState: (s) => {
           const k = this.stateKey();
           if (k) inlineState.set(k, { mode: this.mode, edit: s });
         },
-        onCopySource: () => void copyText(text),
-        onOpenEditor: () => this.openEditor(from ?? this.sourcePath),
-        onBack: () => this.showError(e, text, from),
+        onCopySource: (t) => void copyText(t),
+        onOpenEditor: this.editorAction(from),
+        // The text and the problem may both have changed since the card was drawn: read them again.
+        onBack: () => {
+          this.closeViews();
+          const k = this.stateKey();
+          if (k) inlineState.delete(k);
+          void this.redraw();
+        },
       });
     };
     const stateK = this.stateKey();
@@ -412,7 +445,7 @@ class DiagramChild extends MarkdownRenderChild {
       lineOffset: this.lineOffset(),
       announce,
       onChoose: missing ? () => void this.chooseFile() : undefined,
-      onOpenEditor: () => this.openEditor(from ?? this.sourcePath),
+      onOpenEditor: this.editorAction(from),
       onShowSource: (line) => showSource(line),
       icon: setIcon,
     });
@@ -440,8 +473,7 @@ class DiagramChild extends MarkdownRenderChild {
   onunload() {
     this.seq++;
     this.registry.delete(this);
-    this.mounted?.destroy();
-    this.mounted = undefined;
+    this.closeViews();
   }
 }
 
@@ -455,9 +487,8 @@ function openWebEditor(address: string) {
     return;
   }
   // Deliberately pass only the address. Flow content stays in the vault until the user opens it in the editor.
-  const opened = window.open(url.href, '_blank');
-  if (!opened) new Notice('FlowMotion: allow pop-ups to open the web editor.');
-  else opened.opener = null;
+  // Obsidian hands this to the system browser and returns nothing, so the result says nothing about success.
+  window.open(url.href, '_blank', 'noopener,noreferrer');
 }
 
 class EditorHandoffModal extends Modal {
@@ -562,6 +593,7 @@ export default class FlowMotionPlugin extends Plugin {
     const saved = (await this.loadData()) as Partial<Settings> | null;
     // Copy the nested map so changes never reach DEFAULTS.
     this.settings = { ...DEFAULTS, ...saved, viewByFile: { ...saved?.viewByFile } };
+    void this.removeOldAddons();
     this.registerMarkdownCodeBlockProcessor("flowmotion", (source, el, ctx) => {
       const host = el.createDiv({ cls: "fm-host" });
       const child = new DiagramChild(
@@ -688,7 +720,7 @@ export default class FlowMotionPlugin extends Plugin {
       name: "Open web editor",
       checkCallback: (checking) => {
         const file = this.app.workspace.getActiveFile();
-        if (!(file instanceof TFile) || file.extension !== FLOW_EXT) return false;
+        if (!this.settings.webEditor || !(file instanceof TFile) || file.extension !== FLOW_EXT) return false;
         if (!checking) this.openEditor(file.path);
         return true;
       },
@@ -758,6 +790,19 @@ export default class FlowMotionPlugin extends Plugin {
     this.cache.clear();
   }
 
+  /** Versions before 2.0 downloaded editor add-ons into the plugin folder. Nothing uses them now. */
+  private async removeOldAddons() {
+    for (const name of ["drawio", "monaco", "drawio.installing", "monaco.installing"]) {
+      try {
+        const path = `${this.manifest.dir}/${name}`;
+        if (this.manifest.dir && (await this.app.vault.adapter.exists(path)))
+          await this.app.vault.adapter.rmdir(path, true);
+      } catch (e) {
+        console.error(`FlowMotion: could not remove the old ${name} add-on`, e);
+      }
+    }
+  }
+
   /** The display settings are getters, so a `.flow` tab reads the current value each time it draws. */
   private flowViewOptions(actions: Omit<FlowViewOptions, DisplayKey>): FlowViewOptions {
     const live = () => this.settings;
@@ -769,6 +814,7 @@ export default class FlowMotionPlugin extends Plugin {
       get switcher() { return live().switcher; },
       get keyHints() { return live().keyHints; },
       get largerControls() { return live().largerControls; },
+      get webEditor() { return live().webEditor; },
     };
   }
 
@@ -1022,9 +1068,14 @@ export class FlowMotionSettings extends PluginSettingTab {
         heading: "Web editor",
         items: [
           {
+            name: "Enable web editor",
+            desc: "Adds buttons and a command that open a separate web editor in your browser. Source and Split edit diagrams without it.",
+            control: { type: "toggle", key: "webEditor" },
+          },
+          {
             name: "Web editor address",
-            desc: "The web app opens without diagram content. Set a local address when using the offline deployment.",
-            control: { type: "text", key: "webEditorUrl", placeholder: "https://flowmotion.app/editor" },
+            desc: "Where the web editor runs. It opens without diagram content.",
+            control: { type: "text", key: "webEditorUrl", placeholder: "http://localhost:8080" },
           },
           {
             name: "Ask before opening",
@@ -1039,7 +1090,7 @@ export class FlowMotionSettings extends PluginSettingTab {
         items: [
           {
             name: "Editors and draw.io are removed",
-            desc: "The draw.io and Monaco editors, their add-on downloads and the Edit window are gone. Edit text in the Source and Split views, or in the separate web editor. draw.io diagrams no longer render; use version 1.0.5 to view them. Your other diagrams, inline blocks and .flow files still render.",
+            desc: "The draw.io and Monaco editors, their add-on downloads and the Edit window are gone. Edit text in the Source and Split views. draw.io diagrams no longer render; use version 1.0.5 to view them. Your other diagrams, inline blocks and .flow files still render.",
           },
         ],
       },

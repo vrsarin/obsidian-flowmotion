@@ -225,6 +225,7 @@ describe('phase 3 host behaviour', () => {
     expect(el.querySelector('.fm-source-only')).not.toBeNull();
     (Array.from(el.querySelectorAll('button')).find((b) => b.textContent === 'Back to error') as HTMLButtonElement).click();
     expect(el.querySelector('.fm-source-only')).toBeNull();
+    await vi.waitFor(() => expect(el.querySelector('.fm-error')).not.toBeNull()); // the file is read again first
     expect(el.querySelector('.fm-error')!.hasAttribute('role')).toBe(false);
   });
 
