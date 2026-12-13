@@ -1,223 +1,1226 @@
-.fm-wrap {
+/* ───────────────────────── Diagram card (Figma S01/S11) ───────────────────────── */
+.fm-card {
+  --fm-radius: var(--radius-m, 6px);
+  --fm-fade: 0.15s;
+  position: relative;
+  container-type: inline-size;
   margin: 0.75em 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--fm-radius);
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+  font-size: 12px;
+  overflow: hidden;
+}
+.fm-card:focus-within:not(.fm-auto) {
+  border-color: var(--background-modifier-border-focus, var(--interactive-accent));
+}
+.fm-card-bare {
+  border: none;
+  background: transparent;
+}
+
+/* Header: 44px, icon + title + file/badge, switcher, actions. */
+.fm-card-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+}
+.fm-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text-muted);
+}
+.fm-card-heading > .fm-icon {
+  flex: none;
+  color: var(--text-muted);
+}
+.fm-card-title {
+  font-size: 13px;
+  font-weight: var(--font-semibold, 600);
+  color: var(--text-normal);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fm-card-file,
+.fm-card-subtitle {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.fm-card-file {
+  text-decoration: none;
+}
+.fm-card-file:hover {
+  color: var(--text-accent);
+  text-decoration: underline;
+}
+.fm-card-badge {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--radius-s, 4px);
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  font-size: 11px;
+}
+.fm-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.fm-spacer {
+  flex: 1 1 auto;
+}
+.fm-muted {
+  color: var(--text-muted);
+}
+
+/* Buttons and icons. */
+.fm-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  line-height: 1;
+  flex: none;
+}
+.fm-icon svg {
+  width: 16px;
+  height: 16px;
+}
+.fm-card .fm-btn,
+.fm-dialog .fm-btn,
+.fm-error .fm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  min-width: 28px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius-s, 4px);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.fm-card .fm-icon-btn {
+  width: 28px;
+  padding: 0;
+}
+.fm-card .fm-btn:hover,
+.fm-dialog .fm-btn:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.fm-card .fm-btn[aria-pressed="true"] {
+  color: var(--interactive-accent);
+}
+.fm-card button:focus-visible,
+.fm-card select:focus-visible,
+.fm-card input:focus-visible,
+.fm-card a:focus-visible,
+.fm-card [tabindex]:focus-visible,
+.fm-dialog button:focus-visible,
+.fm-error button:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+.fm-card .fm-btn[hidden] {
+  display: none;
+}
+.fm-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  font-size: 10px;
+  line-height: 1;
+}
+.fm-here {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--interactive-accent) 15%, transparent);
+  color: var(--interactive-accent);
+  font-size: 10px;
+  font-weight: var(--font-semibold, 600);
+  white-space: nowrap;
+}
+.fm-link-btn {
+  border: none;
+  background: none;
+  box-shadow: none;
+  padding: 0 4px;
+  height: auto;
+  color: var(--text-accent);
+  font-size: 12px;
+  cursor: pointer;
+}
+.fm-link-btn:hover {
+  text-decoration: underline;
+}
+
+/* Segmented View / Source / Split switch (S15 styles: names, icons, compact). */
+.fm-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  flex: none;
+  border-radius: var(--radius-s, 6px);
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+}
+.fm-switcher .fm-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.fm-switcher .fm-seg:hover {
+  color: var(--text-normal);
+}
+.fm-switcher .fm-seg.is-active,
+.fm-switcher .fm-seg[aria-pressed="true"] {
+  background: var(--background-primary);
+  color: var(--text-normal);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+}
+.fm-switch-icons .fm-seg {
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+}
+.fm-switch-compact {
+  padding: 0;
+  background: transparent;
+  border: none;
+}
+.fm-switch-compact .fm-seg {
+  border: 1px solid var(--background-modifier-border);
+}
+
+/* Stage: the diagram area. */
+.fm-card-body {
+  position: relative;
+}
+.fm-stage {
+  position: relative;
+  background: var(--background-primary);
+}
+.fm-wrap {
+  position: relative;
+  margin: 0 auto;
+  padding: 16px;
   width: var(--fm-wrap-width, auto);
+  outline: none;
+  text-align: center;
 }
 .fm-wrap svg {
+  display: block;
+  margin: 0 auto;
   width: var(--fm-diagram-width, 100%);
   height: auto;
   max-height: var(--fm-diagram-max-height, 75vh);
 }
-.fm-wrap:fullscreen {
-  margin: 0;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  background: var(--background-primary, #fff);
+.fm-card-bare .fm-wrap {
+  padding: 8px 0;
 }
-.fm-wrap:fullscreen svg {
-  flex: 1;
-  height: 0;
-  min-height: 0;
-  width: 100%;
-  max-height: none;
+.fm-stage.fm-zoomed {
+  overflow: auto;
+  max-height: 75vh;
 }
-.fm-wrap:fullscreen {
-  width: 100%;
+.fm-stage.fm-zoomed .fm-wrap svg {
   max-width: none;
 }
-.fm-bar-top {
-  padding: 0 0 6px;
+
+/* Caption chip on the stage. */
+.fm-caption {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  max-width: min(80%, 560px);
+  padding: 4px 10px;
+  border-radius: var(--radius-s, 6px);
+  background: color-mix(in srgb, var(--background-primary) 88%, transparent);
+  border: 1px solid var(--background-modifier-border);
+  color: var(--text-normal);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+  pointer-events: none;
+  z-index: 2;
 }
-.fm-controls {
+.fm-caption[hidden] {
+  display: none;
+}
+
+/* Zoom control: − Fit +, bottom-right of the stage. */
+.fm-zoom {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  padding: 2px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s, 6px);
+  background: var(--background-primary);
+  z-index: 3;
+}
+.fm-card .fm-zoom .fm-btn {
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0;
+}
+.fm-zoom-label {
+  min-width: 40px;
+  text-align: center;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+/* Player bar: 52px. */
+.fm-card-footer:empty {
+  display: none;
+}
+.fm-player {
   display: flex;
-  justify-content: flex-end;
   align-items: center;
   gap: 6px;
-  padding: 6px 0 0;
-  font: 12px var(--font-interface, system-ui, sans-serif);
+  height: 52px;
+  padding: 0 12px;
+  border-top: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  white-space: nowrap;
 }
-.fm-btn {
-  appearance: none;
-  box-shadow: none;
+.fm-has-pin .fm-player {
+  padding-right: 44px;
+}
+.fm-card .fm-play {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
   padding: 0;
-  font: inherit;
+  border-radius: 50%;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent, #fff);
+}
+.fm-card .fm-play:hover {
+  background: var(--interactive-accent-hover, var(--interactive-accent));
+  color: var(--text-on-accent, #fff);
+}
+.fm-scene {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+}
+.fm-card .fm-select {
+  height: 26px;
+  max-width: 180px;
+  padding: 0 22px 0 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s, 4px);
+  background-color: var(--background-primary);
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: 12px;
+}
+.fm-card .fm-speed {
+  max-width: 64px;
+}
+.fm-track {
+  position: relative;
+  flex: 1 1 120px;
+  min-width: 60px;
+  height: 20px;
+  margin: 0 6px;
+}
+.fm-track-rail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 4px;
+  transform: translateY(-50%);
+  border-radius: 2px;
+  background: var(--background-modifier-border);
+}
+.fm-track-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-radius: 2px;
+  background: var(--interactive-accent);
+}
+.fm-notch {
+  position: absolute;
+  top: -2px;
+  width: 2px;
+  height: 8px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--text-faint);
+}
+.fm-notch-scene {
+  top: -4px;
+  height: 12px;
+  background: var(--text-muted);
+}
+.fm-track-thumb {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--interactive-accent);
+  border: 2px solid var(--background-primary);
+  box-shadow: 0 0 0 1px var(--interactive-accent);
+  pointer-events: none;
+}
+.fm-card .fm-scrub {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
   cursor: pointer;
-  min-width: 28px;
-  height: 28px;
-  line-height: 28px;
-  text-align: center;
-  border-radius: 6px;
-  border: 1px solid var(--background-modifier-border, #c3ccd8);
-  color: var(--text-normal, #1f2933);
-  background: var(--background-secondary, #f3f5f8);
 }
-.fm-btn:hover {
-  background: var(--background-modifier-hover, #e6efff);
+.fm-scrub:focus-visible ~ .fm-track-thumb {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--interactive-accent) 40%, transparent);
 }
-.fm-btn[aria-pressed="false"] {
-  opacity: 0.7;
-}
-.fm-btn:focus-visible,
-.fm-scrub:focus-visible,
-.fm-speed:focus-visible {
-  outline: 2px solid var(--interactive-accent, #2f6fed);
-  outline-offset: 1px;
-}
-.fm-scrub {
-  flex: 1;
-  min-width: 80px;
-}
-.fm-time {
-  min-width: 3em;
-  text-align: right;
-  color: var(--text-muted, #6b7785);
+.fm-beat {
+  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
-.fm-speed {
+
+/* Rest pill and pin (auto controls). */
+.fm-rest-pill {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 10px 0 4px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 999px;
+  background: var(--background-primary);
+  box-shadow: var(--shadow-s, 0 1px 3px rgb(0 0 0 / 0.12));
+  color: var(--text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  z-index: 4;
+}
+.fm-rest-play {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent, #fff);
+}
+.fm-rest-play svg {
+  width: 12px;
+  height: 12px;
+}
+.fm-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+.fm-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--background-modifier-border);
+}
+.fm-dot.is-done {
+  background: var(--interactive-accent);
+}
+.fm-card .fm-pin {
+  position: absolute;
+  right: 10px;
+  bottom: 12px;
+  z-index: 6;
+}
+.fm-card.fm-pinned .fm-pin {
+  color: var(--interactive-accent);
+}
+.fm-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  display: none;
+  background: var(--interactive-accent);
+  transform-origin: 0 50%;
+  transform: scaleX(var(--fm-progress, 0));
+}
+
+/* Auto-hide: in View with auto controls the header and player overlay the stage and fade in on hover, focus,
+   pin or open menu. At rest only the pill and the pin show. */
+.fm-card.fm-auto {
+  border-color: transparent;
+  background: transparent;
+}
+.fm-card.fm-auto .fm-card-header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  border-bottom-color: transparent;
+  background: color-mix(in srgb, var(--background-primary) 92%, transparent);
+}
+.fm-card.fm-auto .fm-card-footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+}
+.fm-card.fm-auto .fm-player {
+  border-top-color: transparent;
+  background: color-mix(in srgb, var(--background-primary) 92%, transparent);
+}
+.fm-card.fm-auto .fm-card-header,
+.fm-card.fm-auto .fm-card-footer,
+.fm-card.fm-auto .fm-pin {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--fm-fade) ease;
+}
+.fm-card.fm-auto.fm-has-player .fm-rest-pill {
+  display: inline-flex;
+}
+.fm-card.fm-auto .fm-progress {
+  display: block;
+}
+.fm-card.fm-auto .fm-pin {
+  opacity: 1;
+  pointer-events: auto;
+}
+.fm-card.fm-auto:hover,
+.fm-card.fm-auto:focus-within,
+.fm-card.fm-auto.fm-pinned,
+.fm-card.fm-auto.fm-menu-open {
+  border-color: var(--background-modifier-border);
+  background: var(--background-primary);
+}
+.fm-card.fm-auto:hover .fm-card-header,
+.fm-card.fm-auto:hover .fm-card-footer,
+.fm-card.fm-auto:focus-within .fm-card-header,
+.fm-card.fm-auto:focus-within .fm-card-footer,
+.fm-card.fm-auto.fm-pinned .fm-card-header,
+.fm-card.fm-auto.fm-pinned .fm-card-footer,
+.fm-card.fm-auto.fm-menu-open .fm-card-header,
+.fm-card.fm-auto.fm-menu-open .fm-card-footer {
+  opacity: 1;
+  pointer-events: auto;
+}
+.fm-card.fm-auto:hover .fm-rest-pill,
+.fm-card.fm-auto:focus-within .fm-rest-pill,
+.fm-card.fm-auto.fm-pinned .fm-rest-pill,
+.fm-card.fm-auto.fm-menu-open .fm-rest-pill,
+.fm-card.fm-auto:hover .fm-progress,
+.fm-card.fm-auto:focus-within .fm-progress,
+.fm-card.fm-auto.fm-pinned .fm-progress {
+  display: none;
+}
+.fm-card.fm-auto .fm-wrap {
+  padding-top: 44px;
+  padding-bottom: 52px;
+}
+/* Pin sits in the bar at bottom-right when the chrome is up; outside auto it is not shown. */
+.fm-card:not(.fm-auto) .fm-pin {
+  display: none;
+}
+
+/* Hint chip when the switcher is off. */
+.fm-hint {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 999px;
+  background: var(--background-primary);
+  box-shadow: none;
+  color: var(--text-faint);
+  font-size: 11px;
+  cursor: pointer;
+  z-index: 4;
+}
+.fm-hint:hover {
+  color: var(--text-normal);
+}
+
+/* .flow tab: the card fills the view; the mode switch lives in the view header. */
+.fm-card.fm-in-tab {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.fm-card.fm-in-tab .fm-card-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+.fm-card.fm-in-tab .fm-card-header {
+  display: none;
+}
+.fm-flow-view:has(.fm-card.fm-in-tab) {
+  padding: 0;
+}
+.view-action.fm-mode-action.is-active {
+  color: var(--interactive-accent);
+  background: var(--background-modifier-hover);
+}
+
+/* ───────────────────────── Menu (S13) ───────────────────────── */
+.fm-menu {
+  position: absolute;
+  z-index: 20;
+  min-width: 220px;
+  max-width: 320px;
+  padding: 4px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m, 8px);
+  background: var(--background-primary);
+  box-shadow: var(--shadow-l, 0 8px 24px rgb(0 0 0 / 0.2));
+  font-size: 12px;
+  text-align: left;
+}
+.fm-menu[hidden] {
+  display: none;
+}
+.fm-menu-heading {
+  padding: 6px 8px 4px;
+  color: var(--text-faint);
+  font-size: 11px;
+  font-weight: var(--font-semibold, 600);
+}
+.fm-menu .fm-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 28px;
+  height: auto;
+  padding: 4px 8px;
+  border: none;
+  border-radius: var(--radius-s, 4px);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.fm-menu .fm-menu-item:hover,
+.fm-menu .fm-menu-item:focus {
+  background: var(--background-modifier-hover);
+  outline: none;
+}
+.fm-menu .fm-menu-item:disabled {
+  color: var(--text-faint);
+  cursor: default;
+  background: transparent;
+}
+.fm-menu-icon {
+  color: var(--text-muted);
+}
+.fm-menu-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.fm-menu-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fm-menu-hint {
+  color: var(--text-muted);
+}
+.fm-menu-detail {
+  color: var(--text-muted);
+  font-size: 11px;
+  white-space: normal;
+  line-height: 1.35;
+}
+.fm-menu-rich {
+  align-items: flex-start;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+.fm-menu .fm-menu-item.is-current {
+  background: color-mix(in srgb, var(--interactive-accent) 8%, transparent);
+}
+.fm-menu-item[aria-checked="true"] .fm-menu-label::after {
+  content: " ✓";
+  color: var(--interactive-accent);
+}
+.fm-menu hr {
+  margin: 4px 2px;
+  border: none;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+/* ───────────────────────── Help dialog (S14) ───────────────────────── */
+.fm-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-modal, 50);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--background-modifier-cover, rgb(0 0 0 / 0.4));
+}
+.fm-dialog {
+  width: min(520px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l, 10px);
+  background: var(--background-primary);
+  box-shadow: var(--shadow-l, 0 12px 32px rgb(0 0 0 / 0.25));
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+  font-size: 12px;
+}
+.fm-dialog-head h2 {
+  margin: 0 0 2px;
+  font-size: 15px;
+  font-weight: var(--font-semibold, 600);
+}
+.fm-tiles {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+}
+.fm-dialog .fm-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: auto;
+  padding: 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m, 6px);
+  background: var(--background-primary);
+  box-shadow: none;
+  color: var(--text-normal);
+  text-align: left;
+  cursor: pointer;
+}
+.fm-dialog .fm-tile:hover {
+  background: var(--background-modifier-hover);
+}
+.fm-dialog .fm-tile.is-current {
+  border-color: var(--interactive-accent);
+}
+.fm-tile-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: var(--radius-s, 6px);
+  background: var(--background-secondary);
+  color: var(--text-muted);
+}
+.fm-tile.is-current .fm-tile-icon {
+  color: var(--interactive-accent);
+}
+.fm-tile-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 2px;
+}
+.fm-tile-task {
+  font-size: 13px;
+  font-weight: var(--font-semibold, 600);
+}
+.fm-tile-mode {
+  color: var(--text-muted);
+  font-weight: normal;
+}
+.fm-tile-detail {
+  color: var(--text-muted);
+  white-space: normal;
+}
+.fm-dialog-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--text-muted);
+}
+
+/* ───────────────────────── Source pane ───────────────────────── */
+.fm-source-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+  background: var(--background-primary);
+}
+.fm-source-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+}
+.fm-source-name {
+  font-family: var(--font-monospace);
+  font-size: 12px;
+  color: var(--text-normal);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fm-source-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-faint);
+  font-size: 11px;
+}
+.fm-source-badge .fm-icon,
+.fm-source-badge .fm-icon svg {
+  width: 12px;
+  height: 12px;
+}
+.fm-source {
+  flex: 1 1 auto;
+  margin: 0;
+  padding: 8px 0;
+  max-height: 60vh;
+  overflow: auto;
+  border: none;
+  border-radius: 0;
+  background: var(--background-primary);
+  font-family: var(--font-monospace);
+  font-size: var(--code-size, 12px);
+  line-height: 1.6;
+  tab-size: 2;
+  user-select: text;
+}
+.fm-source code {
+  display: block;
+  padding: 0;
+  background: none;
+  white-space: pre;
+}
+.fm-line {
+  display: block;
+  padding-right: 12px;
+  counter-increment: fm-line;
+}
+.fm-line::before {
+  content: counter(fm-line);
+  display: inline-block;
+  width: 3.5em;
+  margin-right: 12px;
+  padding-right: 8px;
+  text-align: right;
+  color: var(--text-faint);
+  border-right: 1px solid var(--background-modifier-border);
+  user-select: none;
+}
+.fm-line:hover {
+  background: var(--background-modifier-hover);
+}
+.fm-in-tab .fm-source {
+  max-height: none;
+}
+
+/* ───────────────────────── Split ───────────────────────── */
+.fm-split {
+  display: grid;
+  grid-template-columns: var(--fm-split-left, 40%) 6px minmax(0, 1fr);
+  min-height: 240px;
+}
+.fm-split > .fm-source-pane {
+  border-right: none;
+}
+.fm-split .fm-source {
+  max-height: 70vh;
+}
+.fm-split-diagram {
+  min-width: 0;
+  overflow: auto;
+}
+.fm-split-divider {
+  position: relative;
+  cursor: col-resize;
+  background: var(--background-modifier-border);
+  touch-action: none;
+}
+.fm-split-divider::after {
+  content: "";
+  position: absolute;
+  inset: 0 -3px;
+}
+.fm-split-divider:hover,
+.fm-split-divider:focus-visible {
+  background: var(--interactive-accent);
+  outline: none;
+}
+
+/* ───────────────────────── Present (S10) ───────────────────────── */
+.fm-hud {
+  display: none;
+}
+.fm-card.fm-present {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  width: 100vw;
+  height: 100vh;
+  background: var(--background-primary);
+}
+.fm-card.fm-present .fm-card-header {
+  display: none;
+}
+.fm-card.fm-present .fm-card-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.fm-card.fm-present .fm-stage,
+.fm-card.fm-present .fm-split,
+.fm-card.fm-present .fm-split-diagram {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+}
+.fm-card.fm-present .fm-wrap {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px 64px;
+  box-sizing: border-box;
+}
+.fm-card.fm-present .fm-wrap svg {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+}
+.fm-card.fm-present .fm-card-footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  opacity: 0;
+  transition: opacity var(--fm-fade) ease;
+}
+.fm-card.fm-present:hover .fm-card-footer,
+.fm-card.fm-present:focus-within .fm-card-footer {
+  opacity: 1;
+}
+.fm-card.fm-present .fm-hud {
+  position: absolute;
+  top: 12px;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-muted);
+  font-size: 12px;
+  z-index: 6;
+  pointer-events: none;
+}
+.fm-hud-exit {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--background-secondary);
+  color: var(--text-faint);
+  font-size: 11px;
+}
+.fm-card.fm-present .fm-rest-pill,
+.fm-card.fm-present .fm-progress {
+  display: none;
+}
+
+/* Slides (Advanced Slides / reveal): the bar is scaled back to normal size and floats over the diagram. */
+.fm-card.fm-in-slide {
+  border: none;
+  background: transparent;
+}
+.fm-card.fm-in-slide .fm-card-footer {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  z-index: 5;
+  opacity: 0;
+  transition: opacity var(--fm-fade) ease;
+}
+.fm-card.fm-in-slide:hover .fm-card-footer,
+.fm-card.fm-in-slide .fm-card-footer:focus-within {
+  opacity: 1;
+}
+
+/* ───────────────────────── Errors (S07 / S08) ───────────────────────── */
+.fm-error-stage {
+  margin: 0.75em 0;
+  padding: 16px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m, 6px);
+  background: var(--background-secondary);
+  font-family: var(--font-interface);
   font-size: 12px;
 }
 .fm-error {
-  border: 1px solid var(--color-red, #d13b3b);
-  border-radius: 6px;
-  padding: 8px 12px;
   color: var(--text-normal);
-  background: var(--background-secondary);
+  text-align: left;
 }
-.fm-error strong {
-  color: var(--color-red, #d13b3b);
+.fm-error-stage .fm-error {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 12px 14px;
+  border: 1px solid var(--background-modifier-border);
+  border-left: 3px solid var(--text-error);
+  border-radius: var(--radius-s, 6px);
+  background: var(--background-primary);
 }
-.fm-error ul {
-  margin: 4px 0 0 1.2em;
-  padding: 0;
+.fm-error-missing .fm-error {
+  border-left-color: var(--text-warning, var(--color-orange));
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
 }
-
-.fm-pb {
+.fm-error-head {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex: 1;
-  min-width: 0;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: var(--font-semibold, 600);
 }
-.fm-pb[hidden] {
-  display: none;
+.fm-error-icon {
+  color: var(--text-error);
+}
+.fm-error-missing .fm-error-icon {
+  color: var(--text-warning, var(--color-orange));
+}
+.fm-error-icon,
+.fm-error-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.fm-error-title {
+  font-size: 13px;
+}
+.fm-error-chip {
+  padding: 1px 6px;
+  border-radius: var(--radius-s, 4px);
+  background: var(--background-secondary);
+  font-family: var(--font-monospace);
+  font-size: 11px;
+}
+.fm-error-status {
+  margin: 6px 0;
+  color: var(--text-muted);
+}
+.fm-error ul {
+  margin: 4px 0 8px;
+  padding-left: 18px;
+  color: var(--text-muted);
+}
+.fm-error-context,
+.fm-error-source {
+  margin: 8px 0;
+  padding: 8px 0;
+  overflow: auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s, 4px);
+  background: var(--background-primary-alt, var(--background-secondary));
+  font-family: var(--font-monospace);
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre;
+}
+.fm-error-source {
+  max-height: 40vh;
+  padding: 8px 12px;
+}
+.fm-error-context > div {
+  display: flex;
+  gap: 12px;
+  padding: 0 12px;
+}
+.fm-error-line {
+  background: color-mix(in srgb, var(--text-error) 12%, transparent);
+}
+.fm-ln {
+  min-width: 2.5em;
+  text-align: right;
+  color: var(--text-faint);
+  user-select: none;
+}
+.fm-error-mark {
+  color: var(--text-error);
+  font-family: var(--font-interface);
+}
+.fm-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.fm-error-missing .fm-error-actions {
+  justify-content: center;
+}
+.fm-error-actions .fm-btn {
+  border: 1px solid var(--background-modifier-border);
+  color: var(--text-normal);
+}
+.fm-error-actions .fm-btn.mod-cta {
+  border-color: var(--interactive-accent);
+  background: var(--interactive-accent);
+  color: var(--text-on-accent, #fff);
+}
+.fm-error-note {
+  margin-top: 8px;
+  color: var(--text-faint);
+  font-size: 11px;
 }
 
-/* .flow editor view */
-.fm-flow {
-  display: flex;
-  height: 100%;
+/* ───────────────────────── Narrow cards ───────────────────────── */
+@container (max-width: 640px) {
+  .fm-card-subtitle,
+  .fm-card-file,
+  .fm-card-badge {
+    display: none;
+  }
+  .fm-switch-names .fm-seg > :not(.fm-icon) {
+    display: none;
+  }
+  .fm-switch-names .fm-seg {
+    width: 28px;
+    padding: 0;
+    justify-content: center;
+  }
+  .fm-split {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 6px auto;
+  }
+  .fm-split-divider {
+    display: none;
+  }
+  .fm-split > .fm-source-pane {
+    border-bottom: 1px solid var(--background-modifier-border);
+  }
+  .fm-split .fm-source {
+    max-height: 30vh;
+  }
 }
-.fm-flow-editor {
-  flex: 1 1 50%;
-  min-width: 0;
-  overflow: hidden;
+@container (max-width: 480px) {
+  .fm-card .fm-speed,
+  .fm-beat {
+    display: none;
+  }
+  .fm-player {
+    gap: 2px;
+    padding: 0 8px;
+  }
+  .fm-card-actions .fm-btn:not(:last-child) {
+    display: none;
+  }
 }
-.fm-flow-preview {
-  flex: 1 1 50%;
-  min-width: 0;
-  overflow: auto;
+
+@media (prefers-reduced-motion: reduce) {
+  .fm-card,
+  .fm-card * {
+    transition: none !important;
+  }
+}
+
+/* ───────────────────────── Plugin views (file view, picker, editor hints) ───────────────────────── */
+/* .flow file view (read-only) */
+.fm-flow-view {
   padding: 12px;
-  border-left: 1px solid var(--background-modifier-border);
-}
-.fm-flow.fm-no-preview .fm-flow-preview {
-  display: none;
+  overflow: auto;
+  height: 100%;
 }
 .fm-flow-empty {
   color: var(--text-muted);
   padding: 16px;
 }
-@media (max-width: 700px) {
-  .fm-flow {
-    flex-direction: column;
-  }
-  .fm-flow-preview {
-    border-left: 0;
-    border-top: 1px solid var(--background-modifier-border);
-  }
-}
 
 .fm-host {
   position: relative;
-}
-.fm-edit-btn {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  opacity: 0;
-  transition: opacity 0.15s;
-  z-index: 5;
-  font-size: var(--font-ui-smaller);
-  padding: 2px 8px;
-  height: auto;
-}
-.fm-host:hover .fm-edit-btn,
-.fm-edit-btn:focus {
-  opacity: 1;
-}
-.modal.mod-fm-edit {
-  width: 92vw;
-  max-width: 1400px;
-  height: 85vh;
-  display: flex;
-  flex-direction: column;
-}
-.mod-fm-edit .modal-content {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-.mod-fm-edit .fm-flow {
-  flex: 1;
-  min-height: 0;
-}
-.fm-flow-editor .monaco-editor {
-  outline: none;
-}
-.fm-flow-editor .cm-editor {
-  height: 100%;
-  min-height: 300px;
-  background: var(--background-primary);
-  color: var(--text-normal);
-}
-.fm-flow-editor .cm-gutters {
-  border-right: 1px solid var(--background-modifier-border);
-  background: var(--background-secondary);
-  color: var(--text-faint);
-}
-.fm-flow-editor .cm-activeLine,
-.fm-flow-editor .cm-activeLineGutter {
-  background: var(--background-modifier-hover);
-}
-.fm-flow-editor .tok-propertyName {
-  color: var(--color-blue, var(--interactive-accent));
-}
-.fm-flow-editor .tok-string {
-  color: var(--color-green, #579d53);
-}
-.fm-flow-editor .tok-number {
-  color: var(--color-orange, #c27b20);
-}
-.fm-flow-editor .tok-bool,
-.fm-flow-editor .tok-atom,
-.fm-flow-editor .tok-typeName {
-  color: var(--color-purple, #9b74d0);
-}
-.fm-flow-editor .tok-comment {
-  color: var(--text-faint);
-  font-style: italic;
-}
-.fm-flow-editor .tok-meta {
-  color: var(--color-cyan, #4cb5c3);
-}
-.fm-flow-editor .cm-scroller {
-  font-family: var(--font-monospace);
-  font-size: var(--font-ui-small);
-}
-.fm-flow-note {
-  padding: 4px 8px;
-  font-size: var(--font-smaller);
-  color: var(--text-muted);
 }
 .fm-pick-filter {
   width: 100%;
@@ -317,56 +1320,25 @@
   font-family: var(--font-monospace);
 }
 
-/* Slides: controls float over the diagram instead of taking space above it. */
-.fm-wrap.fm-in-slide {
-  position: relative;
+
+.fm-replace-summary {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  padding: 10px;
+  border: 1px solid var(--background-modifier-border, #c3ccd8);
+  border-radius: 6px;
+  color: var(--text-muted, #777);
+  font-size: 0.85em;
 }
-.fm-in-slide .fm-controls {
-  position: absolute;
-  left: 0;
-  z-index: 5;
-  padding: 4px 8px;
-  gap: 4px;
-  font-size: 12px;
-  opacity: 0;
-  transition: opacity 0.15s;
-  background: linear-gradient(var(--background-primary, #000c), transparent);
-}
-.fm-in-slide .fm-bar-top {
-  top: 0;
-}
-.fm-in-slide .fm-bar-bottom {
-  bottom: 0;
-  background: linear-gradient(transparent, var(--background-primary, #000c));
-}
-.fm-in-slide:hover .fm-controls,
-.fm-in-slide .fm-controls:focus-within {
-  opacity: 1;
-}
-.fm-in-slide .fm-btn {
-  min-width: 24px;
-  height: 24px;
-  line-height: 24px;
-  font-size: 12px;
-}
-.fm-in-slide .fm-speed {
-  font-size: 12px;
-  height: 24px;
+.fm-replace-warning {
+  margin: 10px 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--color-orange, #d9822b);
+  background: var(--background-secondary, #f3f5f8);
 }
 
-/* draw.io editor for .drawio.flow files */
-.fm-drawio {
-  height: 100%;
-  width: 100%;
-}
-.fm-drawio-frame {
-  width: 100%;
-  height: 100%;
-  border: 0;
-  background: #fff;
-}
-
-/* Classes used by the runtime instead of inline style objects (Obsidian lint rule). */
+/* Classes used by the runtime instead of inline style objects. */
 .fm-capped {
   max-width: 100%;
   margin-inline: auto;
@@ -375,15 +1347,199 @@
 .fm-wrap:fullscreen svg.fm-measure {
   max-height: 0;
 }
-.fm-paper-dark {
-  color-scheme: dark;
-}
-.fm-paper-light {
-  color-scheme: light;
-}
-.fm-clickable {
-  cursor: pointer;
-}
 .fm-bar-scaled {
   transform-origin: 0 0;
 }
+
+
+/* S12 valid status, S07 source-only card, S08 compact missing card. */
+.fm-source-status {
+  color: var(--text-success, var(--color-green));
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.fm-line-error {
+  background: color-mix(in srgb, var(--text-error) 14%, transparent);
+}
+.fm-error-missing {
+  max-width: 300px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.fm-error-resolved {
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  font-size: 11px;
+  word-break: break-all;
+}
+.fm-error-modes button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* A3 idle: while playing, the chrome fades after 2 s without pointer movement. Caption and a 2 px progress line stay. */
+.fm-card.fm-auto.fm-idle:not(.fm-pinned):not(.fm-menu-open) {
+  border-color: transparent;
+  background: transparent;
+  cursor: none;
+}
+/* Chrome stays visible while focus is inside the card, so keyboard users can see the controls they are using. */
+.fm-card.fm-auto.fm-idle:not(.fm-pinned):not(.fm-menu-open):not(:focus-within) .fm-card-header,
+.fm-card.fm-auto.fm-idle:not(.fm-pinned):not(.fm-menu-open):not(:focus-within) .fm-card-footer,
+.fm-card.fm-auto.fm-idle:not(.fm-pinned):not(.fm-menu-open):not(:focus-within) .fm-pin,
+.fm-card.fm-auto.fm-idle:not(.fm-pinned):not(.fm-menu-open):not(:focus-within) .fm-rest-pill {
+  opacity: 0;
+  pointer-events: none;
+}
+.fm-card .fm-play[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+.fm-card.fm-auto.fm-idle:not(.fm-pinned):not(.fm-menu-open) .fm-progress {
+  display: block;
+}
+
+/* A4 static diagram (no beats): no pill, no player. Hover shows Fit, Maximize and More only. */
+.fm-card.fm-static .fm-rest-pill,
+.fm-card.fm-static .fm-player,
+.fm-card.fm-static .fm-progress {
+  display: none;
+}
+.fm-card.fm-static.fm-auto .fm-card-header .fm-switcher,
+.fm-card.fm-static.fm-auto .fm-card-header .fm-hint {
+  display: none;
+}
+.fm-card.fm-static.fm-auto .fm-wrap {
+  padding-bottom: 12px;
+}
+.fm-card.fm-static.fm-auto .fm-pin {
+  top: 8px;
+  bottom: auto;
+  right: 8px;
+}
+
+/* Pin sits at the right end of the player bar, after a divider, in the same spot as at rest. */
+.fm-card.fm-auto.fm-has-player .fm-pin::before {
+  content: "";
+  position: absolute;
+  left: -8px;
+  top: 50%;
+  height: 18px;
+  width: 1px;
+  transform: translateY(-50%);
+  background: var(--background-modifier-border);
+  opacity: 0;
+}
+.fm-card.fm-auto.fm-has-player:hover .fm-pin::before,
+.fm-card.fm-auto.fm-has-player:focus-within .fm-pin::before,
+.fm-card.fm-auto.fm-has-player.fm-pinned .fm-pin::before {
+  opacity: 1;
+}
+
+/* Breakout: a diagram with a width may exceed the readable line length, up to the pane. */
+.fm-card.fm-breakout {
+  position: relative;
+  width: max(100%, min(var(--fm-wrap-width, 100%), 100vw));
+  max-width: calc(100vw - 2 * var(--size-4-4, 16px));
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* S15 switcher toolbar: 32 px targets, 44 px with Larger controls. */
+.fm-switcher-divider {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--background-modifier-border);
+}
+.fm-switcher .fm-seg {
+  min-height: 32px;
+}
+.fm-switcher .fm-seg-tool {
+  min-width: 32px;
+}
+.fm-switcher .fm-seg .fm-key {
+  margin-left: 4px;
+}
+.fm-card.fm-larger .fm-switcher .fm-seg,
+.fm-card.fm-larger .fm-card-header button,
+.fm-card.fm-larger .fm-player button {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* Editable source: a CodeMirror 6 editor in Source and Split. */
+.fm-source-badge.is-editable {
+  color: var(--text-accent);
+}
+.fm-source-status.fm-source-bad {
+  color: var(--text-error);
+}
+.fm-source.fm-source-editor {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  height: 60vh;
+}
+.fm-in-tab .fm-source.fm-source-editor {
+  height: auto;
+  flex: 1 1 auto;
+  min-height: 240px;
+}
+.fm-split .fm-source.fm-source-editor {
+  height: 70vh;
+}
+.fm-source-editor .cm-editor {
+  flex: 1 1 auto;
+  min-height: 0;
+  background: var(--background-primary);
+  color: var(--text-normal);
+}
+.fm-source-editor .cm-editor.cm-focused {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+.fm-source-editor .cm-scroller {
+  font-family: var(--font-monospace);
+  font-size: var(--code-size, 12px);
+  line-height: 1.6;
+  overflow: auto;
+}
+.fm-source-editor .cm-content {
+  caret-color: var(--text-normal);
+  padding: 8px 0;
+}
+.fm-source-editor .cm-gutters {
+  background: var(--background-primary);
+  color: var(--text-faint);
+  border-right: 1px solid var(--background-modifier-border);
+}
+.fm-source-editor .cm-activeLine,
+.fm-source-editor .cm-activeLineGutter {
+  background: var(--background-modifier-hover);
+}
+.fm-source-editor .cm-foldPlaceholder {
+  background: var(--background-modifier-hover);
+  border: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+}
+.fm-source-editor .cm-selectionBackground,
+.fm-source-editor .cm-focused .cm-selectionBackground {
+  background: var(--text-selection);
+}
+.fm-source-editor .cm-line.fm-line-error {
+  background: color-mix(in srgb, var(--text-error) 14%, transparent);
+}
+
+.fm-source-editor .cm-line .fm-tok-key { color: var(--code-property, var(--text-accent)); }
+.fm-source-editor .cm-line .fm-tok-string { color: var(--code-string, var(--text-normal)); }
+.fm-source-editor .cm-line .fm-tok-value { color: var(--code-value, var(--text-accent)); }
+.fm-source-editor .cm-line .fm-tok-comment { color: var(--code-comment, var(--text-faint)); font-style: italic; }
+.fm-source-editor .cm-line .fm-tok-punct { color: var(--code-punctuation, var(--text-muted)); }
+.fm-source-editor .cm-line .fm-tok-meta { color: var(--code-function, var(--text-accent)); }
+.fm-source-editor .cm-selectionMatch { background: var(--background-modifier-hover); }
+.fm-source-editor .cm-panels { background: var(--background-secondary); color: var(--text-normal); border-color: var(--background-modifier-border); }
+.fm-source-editor .cm-panels input,
+.fm-source-editor .cm-panels button { font-size: var(--font-ui-smaller); }
+.fm-source-editor .cm-searchMatch { background: var(--text-highlight-bg); }

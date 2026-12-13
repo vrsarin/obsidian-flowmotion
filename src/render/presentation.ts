@@ -5,16 +5,19 @@ export function presentationAt(m: Model, t: number): ScenePresentation | undefin
   return m.timeline.scenes?.find((scene) => t >= scene.start && t < scene.end)?.presentation;
 }
 
+/** Ids come from the diagram source: never pick up "constructor" and friends from the prototype. */
+const own = <T>(entries: Record<string, T> | undefined, id: string) => (entries && Object.hasOwn(entries, id) ? entries[id] : undefined);
+
 export function nodePresentation(scene: ScenePresentation | undefined, id: string): NodePresentation {
-  return { ...scene?.defaults?.nodes, ...scene?.nodes?.[id] };
+  return { ...scene?.defaults?.nodes, ...own(scene?.nodes, id) };
 }
 
 export function groupPresentation(scene: ScenePresentation | undefined, id: string): ShapePresentation {
-  return { ...scene?.defaults?.groups, ...scene?.groups?.[id] };
+  return { ...scene?.defaults?.groups, ...own(scene?.groups, id) };
 }
 
 export function arrowPresentation(scene: ScenePresentation | undefined, id: string): ArrowPresentation {
-  return { ...scene?.defaults?.arrows, ...scene?.arrows?.[id] };
+  return { ...scene?.defaults?.arrows, ...own(scene?.arrows, id) };
 }
 
 export function presentationOpacity(settings: { visible?: boolean; opacity?: number }): number {

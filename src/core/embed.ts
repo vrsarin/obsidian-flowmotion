@@ -10,7 +10,7 @@ export interface Embed { src: string; view: View }
  */
 export function parseEmbed(source: string): Embed | undefined {
   let raw: unknown;
-  try { raw = parseYaml(source, { maxAliasCount: 20 }); } catch { return undefined; }
+  try { raw = parseYaml(source, { maxAliasCount: 20, logLevel: 'error' }); } catch { return undefined; }
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw) || !('src' in raw)) return undefined;
   const o = raw as Record<string, unknown>;
   const problems: string[] = [];

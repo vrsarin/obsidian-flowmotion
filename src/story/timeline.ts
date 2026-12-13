@@ -39,6 +39,7 @@ export function buildStoryTimeline(sb: Storyboard, tail = 1200): Timeline {
   chain(caps, () => 'cap');
   marks.add(total);
   if (scenes.length) scenes.at(-1)!.end = total + 1;
-  return { items, total, boundaries: [...marks].sort((a, b) => a - b),
+  const chapters = sb.scenes.map((sc, i) => ({ label: sc.label, start: scenes[i]!.start }));
+  return { items, total, boundaries: [...marks].sort((a, b) => a - b), chapters,
     scenes: sb.scenes.some((scene) => scene.presentation !== undefined) ? scenes : undefined };
 }

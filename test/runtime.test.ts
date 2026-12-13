@@ -11,30 +11,37 @@ describe('browser runtime', () => {
     try {
       const mounted = mountModel(container, model, { theme: 'light', autoplay: false });
       expect(container.querySelector('.fm-wrap svg')).not.toBeNull();
-      expect(container.querySelector('.fm-controls button')).not.toBeNull();
+      expect(container.querySelector('.fm-card-header button')).not.toBeNull();
       mounted.destroy();
       expect(container.querySelector('.fm-wrap')).toBeNull();
     } finally { vi.unstubAllGlobals(); }
   });
 
-  it('updates diagram sizing and playback toggle state without overriding fullscreen styles', async () => {
+  it('updates diagram sizing and keeps fullscreen styles across screen changes', async () => {
     const model = await buildModel('nodes: [{ id: a }]');
     const container = document.createElement('div');
-    const mounted = mountModel(container, { ...model, view: { ...model.view, width: '600px' } }, { height: '50vh', autoplay: false });
+    const mounted = mountModel(container, { ...model, view: { ...model.view, width: '600px' } }, { height: '50vh', autoplay: false, controls: 'always' });
     const wrap = container.querySelector<HTMLElement>('.fm-wrap')!;
     const svg = container.querySelector<SVGSVGElement>('svg')!;
-    const mode = container.querySelector<HTMLSelectElement>('select[aria-label="Screen mode"]')!;
-    const toggle = container.querySelector<HTMLButtonElement>('button[aria-label="Show playback controls"]')!;
+    const label = container.querySelector<HTMLElement>('.fm-zoom-label')!;
     expect(wrap.style.getPropertyValue('--fm-wrap-width')).toBe('600px');
     expect(svg.style.getPropertyValue('--fm-diagram-max-height')).toBe('50vh');
-    mode.value = 'normal'; mode.dispatchEvent(new Event('change'));
+    expect(label.textContent).toBe('Fit');
+    expect(mounted.fitted).toBe(true);
+    mounted.toggleFit();
+    expect(mounted.fitted).toBe(false);
+    expect(label.textContent).toBe('100%');
     expect(svg.style.getPropertyValue('--fm-diagram-max-height')).toBe('none');
-    expect(svg.style.getPropertyValue('--fm-diagram-width')).toBe('auto');
-    toggle.click();
-    expect(toggle.getAttribute('aria-pressed')).toBe('true');
-    expect(container.querySelector<HTMLElement>('.fm-pb')!.hidden).toBe(false);
-    mode.value = 'fit'; mode.dispatchEvent(new Event('change'));
+    expect(svg.style.getPropertyValue('--fm-diagram-width')).toMatch(/^\d+px$/);
+    expect(container.querySelector('.fm-stage')!.classList.contains('fm-zoomed')).toBe(true);
+    container.querySelector<HTMLButtonElement>('button[aria-label="Zoom in"]')!.click();
+    expect(label.textContent).toBe('125%');
+    container.querySelector<HTMLButtonElement>('button[aria-label="Zoom out"]')!.click();
+    container.querySelector<HTMLButtonElement>('button[aria-label="Zoom out"]')!.click();
+    expect(label.textContent).toBe('75%');
+    mounted.toggleFit();
     expect(svg.style.getPropertyValue('--fm-diagram-max-height')).toBe('50vh');
+    expect(label.textContent).toBe('Fit');
     mounted.destroy();
   });
 
@@ -47,14 +54,17 @@ describe('browser runtime', () => {
       const mounted = mountModel(container, model, { autoplay: false });
       const play = container.querySelector<HTMLButtonElement>('button[aria-label="Play"]')!;
       const scrub = container.querySelector<HTMLInputElement>('input[aria-label="Timeline"]')!;
-      const time = container.querySelector<HTMLElement>('.fm-time')!;
+      const beat = container.querySelector<HTMLElement>('.fm-beat')!;
+      const fill = container.querySelector<HTMLElement>('.fm-track-fill')!;
 
       play.click();
       expect(play.getAttribute('aria-label')).toBe('Pause');
       play.click();
       expect(play.getAttribute('aria-label')).toBe('Play');
       scrub.value = '250'; scrub.dispatchEvent(new Event('input'));
-      expect(time.textContent).toBe('0.3s');
+      expect(beat.textContent).toBe('Beat 1 of 2');
+      expect(parseFloat(fill.style.width)).toBeGreaterThan(0);
+      expect(scrub.getAttribute('aria-valuetext')).toBe('Beat 1 of 2');
       mounted.destroy();
     } finally {
       request.mockRestore(); cancel.mockRestore();
@@ -69,7 +79,7 @@ describe('browser runtime', () => {
       const mounted = mountModel(container, model, { createEl, autoplay: false });
       expect(spy).toHaveBeenCalled();
       expect(container.querySelector('.fm-wrap svg')).not.toBeNull();
-      expect(container.querySelector('.fm-controls button')).not.toBeNull();
+      expect(container.querySelector('.fm-card-header button')).not.toBeNull();
       mounted.destroy();
     } finally { spy.mockRestore(); }
   });

@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.0.0]
+
+- **Breaking:** draw.io diagrams no longer render. Use version 1.0.5 to view them.
+- **Breaking:** removed the commands that created `.flow` and draw.io files and that formatted a block or diagram. Use "Insert diagram (.flow file)" to create a `.flow` file.
+- FlowMotion now requires Obsidian 1.6.6 or later.
+- Removed the in-plugin diagram editors and add-on downloads. `.flow` files remain renderable in View, Source, and Split modes. Source and Split are editable with CodeMirror 6.
+- Added a browser-editor handoff that opens the configured address without passing diagram content; users open and replace files themselves.
+- Added source copy and file reveal actions, a quiet view switcher, and configurable playback controls.
+- Preserved existing inline diagrams and file embeds while improving source diagnostics.
+
 ## [1.0.2]
 
 - Monaco restores Obsidian's module loader after startup. Invalid add-on archives now fail installation cleanly, even when the affected archive entry is skipped.

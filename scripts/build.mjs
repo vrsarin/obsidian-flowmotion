@@ -1,6 +1,5 @@
 import { build } from "esbuild";
 import {
-  appendFileSync,
   mkdirSync,
   copyFileSync,
   statSync,
@@ -17,6 +16,14 @@ await build({
   external: [
     "obsidian",
     "electron",
+    // Obsidian provides these at runtime; bundling a second copy would break its editor.
+    "@codemirror/state",
+    "@codemirror/view",
+    "@codemirror/language",
+    "@codemirror/commands",
+    "@codemirror/search",
+    "@codemirror/autocomplete",
+    "@lezer/highlight",
     "http",
     "https",
     "zlib",
@@ -25,8 +32,6 @@ await build({
     "node:http",
     "node:https",
     "node:zlib",
-    "@codemirror/state",
-    "@codemirror/view",
   ],
   outfile: "dist/plugin/main.js",
   minify: true,
@@ -51,15 +56,3 @@ await build({
 });
 copyFileSync("manifest.json", "dist/plugin/manifest.json");
 copyFileSync("styles.css", "dist/plugin/styles.css");
-const monacoStyles = await build({
-  entryPoints: ["node_modules/monaco-editor/min/vs/editor/editor.main.css"],
-  bundle: true,
-  write: false,
-  outfile: "monaco.css",
-  loader: { ".ttf": "dataurl" },
-  logLevel: "silent",
-});
-appendFileSync(
-  "dist/plugin/styles.css",
-  `\n${monacoStyles.outputFiles[0].text}`,
-);

@@ -53,7 +53,7 @@ jobs:
         run: semgrep scan --config p/security-audit --error --sarif --output semgrep.sarif
       - name: Publish Semgrep findings to GitHub Code scanning
         if: always() && github.ref_type != 'tag' && hashFiles('semgrep.sarif') != ''
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: semgrep.sarif
           category: semgrep
@@ -95,13 +95,13 @@ jobs:
           args: test --severity-threshold=medium --sarif-file-output=snyk-code.sarif
       - name: Publish Snyk findings to GitHub Code scanning
         if: always() && github.ref_type != 'tag' && hashFiles('snyk.sarif') != ''
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: snyk.sarif
           category: snyk
       - name: Publish Snyk Code findings to GitHub Code scanning
         if: always() && github.ref_type != 'tag' && hashFiles('snyk-code.sarif') != ''
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: snyk-code.sarif
           category: snyk-code
@@ -143,11 +143,6 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
           args: >-
-            -Dsonar.projectKey=vrsarin_obsidian-flowmotion
-            -Dsonar.organization=vrsarin
-            -Dsonar.sources=src
-            -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
-            -Dsonar.coverage.exclusions=**/*.d.ts,**/*.d.mts
             -Dsonar.qualitygate.wait=true
 
   dependency-review:

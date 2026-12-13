@@ -99,7 +99,7 @@ export function completeAt(source: string, pos: number, kindHint?: Kind): Comple
   const { from, wordEnd, keyAlready, isKey } = cursor;
   const patched = source.slice(0, from) + MARK + (isKey && !keyAlready ? ': 0' : '') + source.slice(pos + wordEnd);
 
-  const doc = parseDocument(patched, { strict: false, prettyErrors: false });
+  const doc = parseDocument(patched, { strict: false, prettyErrors: false, logLevel: 'error' });
   const top = doc.contents;
   if (!isMap(top)) return undefined;
   const keys = new Set(top.items.map((p) => String((p.key as { value?: unknown })?.value)));
@@ -107,7 +107,9 @@ export function completeAt(source: string, pos: number, kindHint?: Kind): Comple
   const ctx = contextOf(top, kind === 'storyboard' ? storySchema : diagramSchema);
   if (!ctx) return undefined;
 
-  const js = doc.toJS({ maxAliasCount: 20 }) as unknown;
+  let js: unknown;
+  // An alias typed before its anchor makes toJS throw; keys and fixed values can still be suggested.
+  try { js = doc.toJS({ maxAliasCount: 20 }); } catch { js = {}; }
   const suggestions = suggestionsFor(ctx, js, keyAlready);
   return suggestions.length ? { from, suggestions } : undefined;
 }
@@ -171,7 +173,7 @@ export interface Docs { title: string; type?: string; description?: string; valu
 
 /** Documentation for the key under `pos` (for hover tooltips). */
 export function docsAt(source: string, pos: number, kindHint?: Kind): (Docs & { from: number; to: number }) | undefined {
-  const doc = parseDocument(source, { strict: false, prettyErrors: false });
+  const doc = parseDocument(source, { strict: false, prettyErrors: false, logLevel: 'error' });
   const top = doc.contents;
   if (!isMap(top)) return undefined;
   const keys = new Set(top.items.map((p) => String((p.key as { value?: unknown })?.value)));
@@ -288,7 +290,7 @@ function walkDefinitionItems(node: import('yaml').YAMLSeq, schema: Schema | unde
 
 /** Every id definition (`id:` in nodes/flows/events/elements) and id reference (schema `x-ref`) with its text range. */
 export function collectScalars(source: string, kindHint?: Kind): Scalar[] {
-  const doc = parseDocument(source, { strict: false, prettyErrors: false });
+  const doc = parseDocument(source, { strict: false, prettyErrors: false, logLevel: 'error' });
   const top = doc.contents;
   if (!isMap(top)) return [];
   const keys = new Set(top.items.map((p) => String((p.key as { value?: unknown })?.value)));

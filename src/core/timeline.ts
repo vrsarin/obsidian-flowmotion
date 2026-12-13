@@ -26,6 +26,8 @@ export interface Timeline {
   items: Item[];
   /** Storyboard scene presentation, including the final playback tail. */
   scenes?: { start: number; end: number; presentation?: ScenePresentation }[];
+  /** Storyboard chapters for the player's scene menu: name and start time of each scene. */
+  chapters?: { label: string; start: number }[];
   /** Length of one loop cycle in ms (last event end + tail). */
   total: number;
   /** Sorted unique times at which something starts or ends (for stepping). */

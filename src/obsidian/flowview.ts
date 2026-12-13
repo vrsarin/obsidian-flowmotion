@@ -1,39 +1,77 @@
-import { Platform, TextFileView, type WorkspaceLeaf } from "obsidian";
-import { DrawioPane, isDrawioName } from "./drawio-pane";
-import { EditorPane, type PaneOptions } from "./editor-pane";
+import { Notice, setIcon, TextFileView, type TFile, type WorkspaceLeaf } from "obsidian";
+import { renderError } from "./error-view";
+import { buildModel } from "../model";
+import { mountSource, mountView, type ViewMounted } from "../runtime/views";
+import { isTextSource } from "../text/parse";
+import { createCodeMirrorEditor } from "./cm-editor";
+import {
+  resolveControls,
+  type ControlsSetting,
+  type SwitcherStyle,
+  type ViewMode,
+} from "../runtime/modes";
 
 export { FLOW_TEMPLATE } from "../core/template";
 export const FLOW_VIEW = "flowmotion-flow";
 export const FLOW_EXT = "flow";
 
-/** Editor for `.flow` files (YAML or JSON diagram definitions): CodeMirror by default, with a live preview. */
+export interface FlowViewOptions {
+  autoplay: boolean;
+  speed: number;
+  playbackControls: ControlsSetting;
+  switcher: SwitcherStyle;
+  keyHints: boolean;
+  largerControls: boolean;
+  /** The view a file was last shown in (View when none). */
+  viewFor(path: string): ViewMode;
+  /** Remember the view for a file. */
+  rememberView(path: string, mode: ViewMode): void;
+  copySource(text: string): void;
+  openEditor(path: string): void;
+  revealFile(path: string): void;
+  sourceLabel(path: string): string;
+  replaceFile(path: string): void;
+}
+
+/** Viewer and editor for `.flow` files (YAML, JSON, or diagram text). Source and Split edit the text in CodeMirror 6 and save as you type. */
 export class FlowView extends TextFileView {
-  private readonly pane: EditorPane;
-  /** `.drawio.flow` files open the draw.io editor instead of the code editor. */
-  private drawio?: DrawioPane;
-  private drawioFile?: string;
-  private drawioData = "";
-  private notice?: HTMLElement;
+  private readonly body: HTMLElement;
+  private mounted?: ViewMounted;
+  private currentTime = 0;
+  private timelineKey?: string;
+  private text = "";
+  private seq = 0;
+  /** Mode switch in Obsidian's view header (Figma D2), plus Present and Help. */
+  private readonly modeActions = new Map<ViewMode, HTMLElement>();
+
   constructor(
     leaf: WorkspaceLeaf,
-    private readonly opts: Omit<PaneOptions, "onChange" | "notePath"> & {
-      pluginDir: string;
-      server: { url(): Promise<string> };
-      drawio: boolean;
-    },
+    private readonly opts: FlowViewOptions,
   ) {
     super(leaf);
-    this.pane = new EditorPane(this.contentEl, {
-      ...opts,
-      notePath: undefined,
-      onChange: () => this.requestSave(),
-    });
-    this.addAction("align-left", "Format", () => this.pane.format());
-    this.addAction("eye", "Toggle preview", () => this.pane.togglePreview());
+    this.body = this.contentEl.createDiv({ cls: "fm-flow-view" });
+    // addAction puts each new action first, so add them right to left.
+    this.addAction("help-circle", "Which view do I need? (?)", () => this.mounted?.help());
+    this.addAction("maximize-2", "Present (4)", () => this.mounted?.present());
+    const modes: [ViewMode, string, string][] = [
+      ["split", "columns", "Split: match a box to its text (3)"],
+      ["source", "code", "Source: check the exact text (2)"],
+      ["view", "eye", "View: watch how it works (1)"],
+    ];
+    for (const [mode, icon, title] of modes) {
+      const el = this.addAction(icon, title, () => this.setMode(mode));
+      el.addClass("fm-mode-action");
+      this.modeActions.set(mode, el);
+    }
   }
-  format() {
-    if (!this.drawio) this.pane.format();
+
+  private syncModeActions(mode: ViewMode) {
+    for (const [m, el] of this.modeActions) {
+      el.toggleClass("is-active", m === mode);
+      el.setAttribute("aria-pressed", String(m === mode));
+    }
   }
+
   getViewType() {
     return FLOW_VIEW;
   }
@@ -43,81 +81,141 @@ export class FlowView extends TextFileView {
   getIcon() {
     return "workflow";
   }
-  // draw.io files save their own data; never let the text pane overwrite them.
   getViewData() {
-    return isDrawioName(this.file?.name)
-      ? this.drawioData
-      : this.pane.getValue();
+    return this.text;
   }
-  async saveDrawioBeforeAddonRemoval() {
-    if (!isDrawioName(this.file?.name)) return;
-    await this.drawio?.flush();
-    await this.save();
-  }
-  retireDrawioPane() {
-    if (!isDrawioName(this.file?.name)) return;
-    this.opts.drawio = false;
-    this.drawio?.destroy();
-    this.drawio = undefined;
-    this.setViewData(this.drawioData, false);
-  }
-  restoreDrawioPane() {
-    if (!isDrawioName(this.file?.name)) return;
-    this.opts.drawio = true;
-    this.setViewData(this.drawioData, false);
+  /** Obsidian saves the outgoing file here, before clear(). Typing that is still waiting has to be in the data by then:
+   *  saved later, it would be written over whichever file the tab shows next. */
+  async onUnloadFile(file: TFile) {
+    this.mounted?.flush();
+    await super.onUnloadFile(file);
   }
   setViewData(data: string, _clear: boolean) {
-    if (isDrawioName(this.file?.name)) {
-      this.pane.root.hide();
-      this.drawioData = data;
-      const filePath = this.file?.path;
-      if (this.drawio && this.drawioFile !== filePath) {
-        this.drawio.destroy();
-        this.drawio = undefined;
-      }
-      this.drawioFile = filePath;
-      if (!this.opts.drawio || !Platform.isDesktopApp) {
-        // Off in settings (or on mobile): leave the file untouched and say why.
-        this.drawio?.destroy();
-        this.drawio = undefined;
-        this.notice?.remove();
-        const text = Platform.isDesktopApp
-          ? "The draw.io editor is off. Turn it on in FlowMotion settings to edit this file."
-          : "The draw.io editor works on the desktop app only.";
-        this.notice = this.contentEl.createDiv({ cls: "fm-error", text });
-        return;
-      }
-      this.notice?.remove();
-      this.notice = undefined;
-      this.drawio ??= new DrawioPane(this.contentEl, {
-          app: this.opts.app,
-          pluginDir: this.opts.pluginDir,
-          server: this.opts.server,
-          onSave: (svg) => {
-            if (this.file?.path !== filePath) return;
-            this.drawioData = svg;
-            this.requestSave();
-          },
-          onExit: () => this.leaf.detach(),
-        });
-      this.drawio.set(data);
-      return;
-    }
-    this.drawio?.destroy();
-    this.drawio = undefined;
-    this.drawioFile = undefined;
-    this.notice?.remove();
-    this.notice = undefined;
-    this.pane.root.show();
-    this.pane.set(data);
+    this.text = data;
+    void this.render();
   }
   clear() {
-    if (!this.drawio) this.pane.set("");
+    this.text = "";
+    this.currentTime = 0;
+    this.timelineKey = undefined;
+    this.mounted?.destroy();
+    this.mounted = undefined;
+    this.body.empty();
   }
+
+  /** Text typed in Source or Split: keep it as the file's data and let Obsidian write it. A file that failed to draw redraws as soon as the text builds. */
+  private edit(owner: TFile | null, text: string, fixing = false) {
+    if (owner !== this.file) return; // the tab has moved on to another file
+    this.text = this.text.endsWith("\n") ? `${text}\n` : text; // the editor hides the final newline; keep the file's
+    this.requestSave();
+    if (fixing)
+      void buildModel(text).then(
+        () => { if (this.text.replace(/\n$/, "") === text) void this.render(); },
+        () => undefined, // still broken: keep editing
+      );
+  }
+
+  /** Draw again, for a changed setting. */
+  redraw() { return this.render(); }
+
+  /** Switch between View, Source and Split (used by the palette commands). */
+  present() { this.mounted?.present(); }
+  help() { this.mounted?.help(); }
+  setMode(mode: ViewMode) {
+    this.mounted?.show(mode);
+    this.syncModeActions(mode);
+  }
+
+  private async render() {
+    const mine = ++this.seq;
+    this.currentTime = this.mounted?.currentTime ?? this.currentTime;
+    this.mounted?.destroy(); // saves anything still being typed
+    this.mounted = undefined;
+    const text = this.text;
+    const owner = this.file;
+    let model;
+    let error: unknown;
+    let failed = false;
+    try {
+      model = text.trim() ? await buildModel(text) : undefined;
+    } catch (e) {
+      failed = true;
+      error = e;
+    }
+    if (mine !== this.seq) return; // a newer load superseded this one
+    this.body.empty();
+    if (failed) {
+      const path = this.file?.path ?? "";
+      renderError(this.body, error, {
+        file: this.file?.name,
+        source: text,
+        icon: setIcon,
+        onOpenEditor: () => this.opts.openEditor(path),
+        onShowSource: (line) => {
+          this.body.empty();
+          mountSource(this.body, text, {
+            createEl,
+            icon: setIcon,
+            sourceLabel: this.opts.sourceLabel(path),
+            errorLine: line,
+            plainSource: isTextSource(text),
+            createEditor: createCodeMirrorEditor,
+            onSourceChange: (t) => this.edit(owner, t, true),
+            onCopySource: () => this.opts.copySource(this.text),
+            onOpenEditor: () => this.opts.openEditor(path),
+            onBack: () => void this.render(),
+          });
+        },
+      });
+    } else if (!model)
+      this.body.createDiv({ cls: "fm-flow-empty", text: "This file is empty." });
+    else {
+      const nextTimelineKey = JSON.stringify({
+        scenes: model.timeline.scenes?.length ?? 1,
+        beats: model.timeline.items.map((item) => [item.id, item.type]),
+      });
+      if (this.timelineKey && this.timelineKey !== nextTimelineKey && this.currentTime > 0)
+        new Notice("FlowMotion: the scene or beat list changed; playback restarted at beat 1.");
+      if (this.timelineKey !== nextTimelineKey) this.currentTime = 0;
+      this.timelineKey = nextTimelineKey;
+      const path = this.file?.path ?? "";
+      this.mounted = mountView(this.body, model, text, {
+        createEl,
+        theme: "obsidian",
+        controls: resolveControls(model.view?.controls, this.opts.playbackControls),
+        height: undefined,
+        autoplay: this.opts.autoplay && model.animation.autoplay,
+        speed:
+          model.animation.speed !== 1 ? model.animation.speed : this.opts.speed,
+        initialTime: this.currentTime,
+        mode: this.opts.viewFor(path),
+        switcher: this.opts.switcher,
+        keyHints: this.opts.keyHints,
+        largerControls: this.opts.largerControls,
+        onMode: (mode) => {
+          this.opts.rememberView(path, mode);
+          this.syncModeActions(mode);
+        },
+        icon: setIcon,
+        inTab: true,
+        title: model.title ?? this.file?.basename,
+        createEditor: createCodeMirrorEditor,
+        onSourceChange: (t) => this.edit(owner, t),
+        rebuild: (t) => buildModel(t),
+        plainSource: isTextSource(text),
+        onCopySource: () => this.opts.copySource(this.text),
+        onOpenEditor: () => this.opts.openEditor(path),
+        onRevealSource: () => this.opts.revealFile(path),
+        sourceLabel: this.opts.sourceLabel(path),
+        onReplaceFile: () => this.opts.replaceFile(path),
+      });
+      this.syncModeActions(this.mounted.mode);
+    }
+  }
+
   async onClose() {
-    this.drawio?.destroy();
-    this.drawio = undefined;
-    this.drawioFile = undefined;
-    this.pane.destroy();
+    this.seq++;
+    this.mounted?.destroy();
+    this.mounted = undefined;
   }
 }

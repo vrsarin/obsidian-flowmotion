@@ -1,7 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { lintSource } from '../src/schema';
-import { toMonacoSnippet } from '../src/monaco/snippet';
 
 const at = (src: string, i: { from: number; to: number }) => src.slice(i.from, i.to);
 
@@ -155,11 +154,6 @@ import { FLOW_TEMPLATE } from '../src/core/template';
 describe('.flow files', () => {
   it('new-file template is valid', () => expect(lintSource(FLOW_TEMPLATE)).toEqual([]));
   it('can be embedded', () => expect(parseEmbed('src: ./a.flow\n')?.src).toBe('./a.flow'));
-});
-
-describe('toMonacoSnippet', () => {
-  it('numbers placeholders', () => expect(toMonacoSnippet('a: ${name}\nb: ${}\nc: ${x}')).toBe('a: ${1:name}\nb: $2\nc: ${3:x}'));
-  it('leaves plain text alone', () => expect(toMonacoSnippet('id: x')).toBe('id: x'));
 });
 
 import { formatSource } from '../src/schema/format';

@@ -1,6 +1,5 @@
 import ELK from 'elkjs/lib/elk.bundled.js';
 import { makePath, pathFromPoints, pointAt, textWidth, type Pt } from '../core/geometry';
-import { layoutFixed } from './fixed';
 import { layoutGantt } from './gantt';
 import type { LaidEdge, LaidGroup, LaidNode, Layout } from './types';
 import type { Diagram, Shape } from '../core/types';
@@ -31,7 +30,6 @@ interface ElkBox { id: string; x?: number; y?: number; width?: number; height?: 
 
 export async function layoutDiagram(d: Diagram): Promise<Layout> {
   if (d.gantt) return layoutGantt(d);
-  if (d.fixed) return layoutFixed(d);
   const sizes = new Map(d.nodes.map((n) => [n.id, sizeOf(n.label, n.shape, n.lines, d.direction === 'LR' || d.direction === 'RL')]));
   const groups = d.groups ?? [];
   const hasGroups = groups.length > 0;

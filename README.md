@@ -69,7 +69,7 @@ That's it. Create a note and paste a diagram from the example above.
 3. Choose **Inline diagram**.
 4. Edit the text. The preview updates as you type.
 
-To edit a diagram with help (autocomplete, error checks, and a live preview), hover over it and click **✎ Edit**.
+To edit a diagram's text, choose **Source** or **Split** from the buttons under the diagram, or from its right-click menu. Edits save as you type. To use the web editor, choose **Web editor**.
 
 Select **SVG ↓** on a diagram to download an animated SVG. To play one storyboard beat at a time, add `interactive: true` to its definition or `src:` block, then select **Next** for each beat.
 
@@ -110,22 +110,23 @@ Hiding a node hides its rows. Hiding a group hides its outline and label, not it
 
 For a dotted storyboard connector, set `line: dotted` on the arrow element. The other line styles are `solid` and `thick`.
 
-## Optional add-ons
+## Editing flow files
 
-FlowMotion works out of the box. The optional draw.io editor is downloaded from its upstream project when you turn it on, and is not part of FlowMotion releases:
+The Obsidian plugin renders `.flow` files in View, Source, and Split modes. Source and Split are editable with CodeMirror 6, and changes save as you type.
 
-- **draw.io editor** for `.drawio.flow` files, downloaded as the current `draw.war` from the [draw.io GitHub releases](https://github.com/jgraph/drawio/releases) (about 42 MB installed).
-  To use it, open FlowMotion settings and turn it on. FlowMotion downloads it into the plugin folder (a network connection is needed once). Turn it off to delete the files. It works on the desktop app only.
+To edit in the browser instead, choose **Open web editor**, edit the file there, then download it and replace the vault copy. The editor address is configurable in **Settings → FlowMotion → Web editor** and defaults to `https://flowmotion.app/editor`. FlowMotion does not send diagram content when opening the editor. Replacement validates the downloaded file, asks before writing, and keeps an undoable copy in Obsidian's trash.
 
-FlowMotion uses CodeMirror for `.flow` files and the diagram edit window. It includes YAML syntax highlighting, line numbers, a live preview, and formatting with **Shift+Alt+F**. It works offline and on mobile without an add-on.
+## Upgrading to 2.0
 
-On desktop, enable **Settings → FlowMotion → Rich Code Editor (Monaco)** for completion, hover help, and navigation. The first enable downloads the pinned package published by the [Monaco Editor project](https://github.com/microsoft/monaco-editor) to npm. Reopen the diagram after installation. Monaco works offline after installation. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for licenses.
+- The Monaco editor, the draw.io editor, and their add-ons are removed.
+- The ✎ Edit window and the commands New diagram, New draw.io diagram, Format diagram, and Format diagram block are removed. Use Source or Split, or the web editor, instead.
+- draw.io diagrams are no longer supported in 2.0. A draw.io source fails with the same error view as any other unsupported input. To keep rendering them, stay on v1.0.5.
+- 2.0 is designed for desktop and phone.
 
 ## Data access
 
 - Opening the diagram picker enumerates `.flow` files; it enumerates vault folders when showing the new-file destination list. Filtering the picker uses that opening-time file list. Path completion searches vault file names for `.flow`, YAML, and JSON files only when completing a `src:` path.
-- The optional Monaco add-on includes clipboard support for editing and clipboard-aware suggestions. FlowMotion does not call the clipboard API directly.
-- The optional draw.io editor is downloaded into the plugin folder through the vault adapter. A local server bound to `127.0.0.1` serves those files to the editor.
+- Copy source uses the system clipboard only when the user chooses that action.
 
 ## Advanced
 
@@ -133,7 +134,7 @@ See the wiki for [reusing diagram files](https://github.com/vrsarin/obsidian-flo
 
 ## Status
 
-See [CHANGELOG.md](CHANGELOG.md) for version history. Automated tests cover the drawing engine and selected Obsidian desktop workflows, including loading, SVG rendering, settings, and restart persistence. Mobile use and full optional-editor workflows still need manual checks. Test it in a copy of your vault first. See [Known limitations](https://github.com/vrsarin/obsidian-flowmotion/wiki/Known-Limitations).
+See [CHANGELOG.md](CHANGELOG.md) for version history. Automated checks cover the drawing engine and selected Obsidian workflows, including loading, SVG rendering, settings, and persistence. See [Known limitations](https://github.com/vrsarin/obsidian-flowmotion/wiki/Known-Limitations).
 
 ## Security
 

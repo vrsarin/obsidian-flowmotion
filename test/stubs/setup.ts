@@ -25,6 +25,8 @@ proto.addClass = function (this: HTMLElement, ...c: string[]) { this.classList.a
 proto.removeClass = function (this: HTMLElement, ...c: string[]) { this.classList.remove(...c); };
 proto.hasClass = function (this: HTMLElement, c: string) { return this.classList.contains(c); };
 proto.toggleClass = function (this: HTMLElement, c: string, on: boolean) { this.classList.toggle(c, on); };
+// As in Obsidian, Node.createEl appends to its node, and a document cannot take a second element.
+Object.assign(document, { createEl: () => { throw new Error('Only one element on document allowed.'); } });
 (globalThis as Record<string, unknown>).activeDocument = document;
 (globalThis as Record<string, unknown>).activeWindow = window;
 (globalThis as Record<string, unknown>).createEl = (tag: string, o?: Opts | string) => apply(document.createElement(tag), o);

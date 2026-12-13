@@ -216,7 +216,7 @@ export function lintSource(source: string, kind: Kind = detectKind(source)): Iss
 }
 
 function lintYamlSource(source: string, kind: Kind): Issue[] {
-  const doc = parseDocument(source, { strict: true, prettyErrors: false });
+  const doc = parseDocument(source, { strict: true, prettyErrors: false, logLevel: 'error' });
   const syntaxIssues = yamlIssues(doc);
   if (syntaxIssues) return syntaxIssues;
   if (isMap(doc.contents) && doc.contents.has('src')) return lintEmbed(source, doc.contents);
@@ -306,7 +306,7 @@ function lintEmbed(source: string, top: import('yaml').YAMLMap): Issue[] {
 /** Range and path of the `src:` value in an embedding block, if any. */
 export function srcOf(source: string): { path: string; from: number; to: number } | undefined {
   try {
-    const doc = parseDocument(source, { prettyErrors: false });
+    const doc = parseDocument(source, { prettyErrors: false, logLevel: 'error' });
     if (!isMap(doc.contents)) return undefined;
     const node = doc.contents.get('src', true) as Node | undefined;
     if (!isScalar(node) || typeof node.value !== 'string' || !node.range) return undefined;

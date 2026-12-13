@@ -6,11 +6,13 @@ import { FADE, frameAt, type Frame } from './frame';
 import type { Model } from './model';
 import { layoutRows, wrap } from './rows';
 import { themes, type Theme, type ThemeName } from './theme';
-import { namespaceSanitizedSvg } from '../drawio/sanitize';
 import { arrowPresentation, groupPresentation, nodePresentation, presentationAt, presentationOpacity, presentationVisibility } from './presentation';
 import type { ArrowPresentation } from '../story/types';
 
-export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+// Characters XML forbids, including lone surrogates: one of them makes the whole SVG unparsable.
+// eslint-disable-next-line no-control-regex -- the control characters are exactly what is matched
+const XML_ILLEGAL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ud800-\udfff￾￿]/gu;
+export const esc = (s: string) => s.replace(XML_ILLEGAL, '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const r9 = (n: number) => Number(n.toFixed(9));
 
@@ -310,20 +312,6 @@ function renderRows(context: RowRenderContext): string {
   return renderStaticRows(context, content, visible);
 }
 
-function backdropEdgeTimes(m: Model, id: string): number[] {
-  const times = [0, ...m.timeline.items
-    .filter((item) => !item.skipped && item.type === 'transfer' && item.flow === id && item.until !== undefined)
-    .flatMap((item) => [item.start, item.until!])];
-  return [...new Set(times)].filter((time) => time < m.timeline.total).sort((a, b) => a - b);
-}
-
-function backdropNodeTimes(m: Model, id: string): number[] {
-  const times = [0, ...m.timeline.items
-    .filter((item) => !item.skipped && (item.node === id || item.to === id))
-    .flatMap((item) => [item.start, item.end])];
-  return [...new Set(times)].filter((time) => time < m.timeline.total).sort((a, b) => a - b);
-}
-
 function packetElement(id: string, pos: { x: number; y: number } | undefined, body: string, motion: string, smil: boolean): string {
   const opacity = pos ? 1 : 0;
   const transform = pos && !smil ? ` transform="translate(${r2(pos.x)} ${r2(pos.y)})"` : '';
@@ -335,95 +323,6 @@ function packetBody(label: string): string {
   const width = packetWidth(label);
   return `<rect class="fm-pkt-box" x="${r2(-width / 2)}" y="${-PACKET_H / 2}" width="${width}" height="${PACKET_H}" rx="${PACKET_H / 2}"/>` +
     `<text class="fm-pkt-text" text-anchor="middle" dominant-baseline="central">${esc(label)}</text>`;
-}
-
-function backdropEdgeAnimation(m: Model, edge: Layout['edges'][number], smil: boolean): string {
-  if (!smil) return '';
-  const values = backdropEdgeTimes(m, edge.id).map((time) => {
-    const opacity = frameAt(m, time).edges[edge.id] ? '.9' : '0';
-    return [time, opacity] as [number, string];
-  });
-  return discrete('opacity', m.timeline.total, values);
-}
-
-function backdropNodeAnimation(m: Model, node: LaidNode, smil: boolean): string {
-  if (!smil) return '';
-  const values = backdropNodeTimes(m, node.id).map((time) => {
-    const visible = frameAt(m, time).nodes[node.id] !== 'idle';
-    return [time, visible ? '1' : '0'] as [number, string];
-  });
-  return discrete('opacity', m.timeline.total, values);
-}
-
-function appendBackdropEdges(m: Model, opts: RenderOptions, frame: Frame, out: string[]): void {
-  out.push('<g class="fm-edges">');
-  for (const edge of m.layout.edges) {
-    const active = backdropEdgeAnimation(m, edge, !!opts.smil);
-    const isActive = frame.edges[edge.id];
-    let activeOpacity = '';
-    if (opts.smil) activeOpacity = isActive ? ' opacity=".9"' : ' opacity="0"';
-    out.push(`<path class="fm-overlay-edge" data-edge="${esc(edge.id)}" data-active="${isActive ? 'true' : 'false'}"${activeOpacity} d="${edge.path.d}">${active}</path>`);
-  }
-  out.push('</g>');
-}
-
-function appendBackdropNodes(m: Model, opts: RenderOptions, th: Theme, frame: Frame, out: string[]): void {
-  out.push('<g class="fm-nodes">');
-  for (const node of m.layout.nodes) {
-    const state = frame.nodes[node.id] ?? 'idle';
-    const opacity = backdropNodeAnimation(m, node, !!opts.smil);
-    const activeOpacity = state === 'idle' ? '0' : '1';
-    const style = opts.smil
-      ? ` style="fill:${th.states.processing.stroke};stroke:${th.states.processing.stroke};stroke-width:2" opacity="${activeOpacity}"`
-      : '';
-    const rect = `<rect class="fm-obox" x="${r2(node.x)}" y="${r2(node.y)}" width="${r2(node.w)}" height="${r2(node.h)}" rx="8"${style}>${opacity}</rect>`;
-    out.push(`<g class="fm-node" data-node="${esc(node.id)}" data-state="${state}"><title>${esc(node.label)}</title>${rect}</g>`);
-    const body = out.at(-1)!;
-    if (node.href && SAFE_HREF.test(node.href)) {
-      out[out.length - 1] = `<a href="${esc(node.href)}" target="_blank" rel="noopener noreferrer" class="fm-link">${body}</a>`;
-    }
-  }
-  out.push('</g>');
-}
-
-function appendBackdropPackets(m: Model, opts: RenderOptions, frame: Frame, live: Item[], out: string[]): void {
-  out.push('<g class="fm-packets">');
-  for (const item of live) {
-    if (item.type !== 'transfer') continue;
-    const edge = m.layout.edges.find((candidate) => candidate.id === item.flow);
-    if (!edge) continue;
-    const motion = opts.smil ? packetMotion(edge.path.d, m.timeline.total, item) : '';
-    out.push(packetElement(item.id, frame.packets[item.id], packetBody(item.label ?? ''), motion, !!opts.smil));
-  }
-  out.push('</g>');
-}
-
-function appendBackdrop(m: Model, opts: RenderOptions, th: Theme, p: string, frame: Frame, live: Item[], out: string[]): void {
-  const backdrop = m.backdrop!;
-  const activeStyle = opts.smil ? '' : `.${p} .fm-overlay-edge[data-active="true"]{opacity:.9}`;
-  const stateStyles = opts.smil ? '' : [
-    `.${p} [data-state="receiving"] .fm-obox,.${p} [data-state="processing"] .fm-obox{stroke:${th.states.processing.stroke};stroke-width:2;fill:${th.states.processing.stroke};fill-opacity:.07}`,
-    `.${p} [data-state="completed"] .fm-obox{stroke:${th.states.completed.stroke};stroke-width:2;fill:${th.states.completed.stroke};fill-opacity:.07}`,
-    `.${p} [data-state="error"] .fm-obox{stroke:${th.states.error.stroke};stroke-width:2;fill:${th.states.error.stroke};fill-opacity:.1}`,
-    `.${p} [data-state="waiting"] .fm-obox{stroke:${th.states.waiting.stroke};stroke-width:2;stroke-dasharray:5 4}`,
-  ].join('');
-  const edgeOpacity = opts.smil ? '' : 'opacity:0;transition:opacity .15s';
-  out.push(`<style>.${p}.fm-overlay{background:transparent}` +
-    `.${p} .fm-overlay-edge{fill:none;stroke:${th.packetFill};stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;${edgeOpacity}}` +
-    `${activeStyle}.${p} .fm-obox{fill:none;stroke:none;pointer-events:all}${stateStyles}</style>`);
-  const paper = m.view?.paper ?? 'light';
-  if (paper !== 'none') {
-    const fill = paperFill(paper);
-    out.push(`<rect class="fm-paper" x="${r2(backdrop.ox)}" y="${r2(backdrop.oy)}" width="${r2(backdrop.w)}" height="${r2(backdrop.h)}" style="fill:var(--fm-paper,${fill})" rx="6"/>`);
-  }
-  const backdropPrefix = `${p}-bd`;
-  const markup = namespaceSanitizedSvg(backdrop.inner, 'fmbd', backdropPrefix);
-  const rootId = backdrop.rootId?.replace(/^fmbd-/, `${backdropPrefix}-`);
-  const idAttr = rootId ? ` id="${esc(rootId)}"` : '';
-  out.push(`<g${idAttr} class="fm-backdrop" transform="translate(${r2(backdrop.ox)} ${r2(backdrop.oy)})">${markup}</g>`);
-  appendBackdropEdges(m, opts, frame, out);
-  appendBackdropNodes(m, opts, th, frame, out);
-  appendBackdropPackets(m, opts, frame, live, out);
 }
 
 interface SvgRenderContext {
@@ -756,31 +655,17 @@ function markerEdgesForScenes(m: Model): Layout['edges'] {
   return markerEdges;
 }
 
-function colorScheme(paper: string): string {
-  return paper === 'dark' ? 'dark' : 'light';
-}
-
-function paperFill(paper: string): string {
-  if (paper === 'dark') return '#1e1e1e';
-  if (paper === 'light') return '#ffffff';
-  return esc(paper);
-}
-
 function appendSvgHeader(context: SvgRenderContext, out: string[]): void {
   const { model: m, options, theme: th, prefix: p, sceneSmil } = context;
   const story = m.layout.story, padding = 14;
   const viewTop = story && !m.view?.header ? Math.max(0, story.contentTop - padding) : 0;
   const viewBottom = story && !m.view?.footer ? story.contentBottom + padding : m.layout.height;
-  const backdrop = m.backdrop;
-  const paper = m.view?.paper ?? 'light';
-  const [x, width, height] = backdrop ? [backdrop.ox, backdrop.w, backdrop.h] : [0, m.layout.width, viewBottom - viewTop];
-  const y = backdrop ? backdrop.oy : viewTop;
-  const overlay = backdrop ? ' fm-overlay' : '';
+  const [x, width, height] = [0, m.layout.width, viewBottom - viewTop];
+  const y = viewTop;
   const aria = esc('FlowMotion diagram ' + m.id);
-  const rootStyle = backdrop && paper !== 'none' ? ` style="color-scheme:${colorScheme(paper)}"` : '';
-  const root = `<svg xmlns="http://www.w3.org/2000/svg" class="fm-root ${p}${overlay}" data-marker-prefix="${esc(p)}" viewBox="${r2(x)} ${r2(y)} ${r2(width)} ${r2(height)}" ` +
-    `width="${r2(width)}" role="img" aria-label="${aria}" data-fm-id="${esc(m.id)}"${rootStyle}>`;
-  const title = backdrop ? '' : `<title>${esc(m.id + ': ' + m.layout.nodes.map((node) => node.label).join(', '))}</title>`;
+  const root = `<svg xmlns="http://www.w3.org/2000/svg" class="fm-root ${p}" data-marker-prefix="${esc(p)}" viewBox="${r2(x)} ${r2(y)} ${r2(width)} ${r2(height)}" ` +
+    `width="${r2(width)}" role="img" aria-label="${aria}" data-fm-id="${esc(m.id)}">`;
+  const title = `<title>${esc(m.id + ': ' + m.layout.nodes.map((node) => node.label).join(', '))}</title>`;
   const stylesheet = `<style>${css(p, th, !!options.transparent, m.layout.nodes, sceneSmil)}</style>`;
   const definitions = `<defs>${markerDefs(p, markerEdgesForScenes(m), th)}</defs>`;
   out.push(root, title, stylesheet, definitions);
@@ -814,8 +699,7 @@ export function renderSvg(m: Model, opts: RenderOptions): string {
   };
   const out: string[] = [];
   appendSvgHeader(context, out);
-  if (m.backdrop) appendBackdrop(m, opts, th, opts.idPrefix, context.frame, context.live, out);
-  else appendStandardDiagram(context, out);
+  appendStandardDiagram(context, out);
   out.push('</svg>');
   return out.join('');
 }

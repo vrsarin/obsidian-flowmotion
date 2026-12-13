@@ -10,7 +10,7 @@ const LIM = { elements: 300, beats: 300, rows: 20, text: 500 };
 
 /** Which kind of definition is this? (storyboards have a top-level `scenes`). */
 export function detectKind(source: string): 'diagram' | 'storyboard' {
-  try { const r: unknown = parseYaml(source, { maxAliasCount: 20 }); return isObj(r) && 'scenes' in r ? 'storyboard' : 'diagram'; }
+  try { const r: unknown = parseYaml(source, { maxAliasCount: 20, logLevel: 'error' }); return isObj(r) && 'scenes' in r ? 'storyboard' : 'diagram'; }
   catch { return 'diagram'; }
 }
 
@@ -32,7 +32,7 @@ class StoryParser {
 
   parse(source: string): Storyboard {
     let raw: unknown;
-    try { raw = parseYaml(source, { maxAliasCount: 20, strict: true }); }
+    try { raw = parseYaml(source, { maxAliasCount: 20, logLevel: 'error', strict: true }); }
     catch (e) { throw new DiagramError([`YAML error: ${(e as Error).message.split('\n')[0]}`]); }
     if (!isObj(raw)) throw new DiagramError(['Definition must be a mapping with elements and scenes.']);
     const rawEls = this.arr(raw.elements, 'elements');
@@ -226,7 +226,7 @@ class StoryParser {
 
   private presentationEntries(entries: unknown, kind: Category, where: string) {
     if (!isObj(entries)) { this.bad(`${where}.${kind}: must be a mapping`); return undefined; }
-    const mapped: Record<string, ShapePresentation & ArrowPresentation> = {};
+    const mapped = Object.create(null) as Record<string, ShapePresentation & ArrowPresentation>;
     for (const [id, settings] of Object.entries(entries)) {
       if (!this.matchesCategory(kind, this.byId.get(id))) {
         this.bad(`${where}.${kind}.${id}: unknown ${kind.slice(0, -1)} "${id}"`); continue;
@@ -271,7 +271,7 @@ class StoryParser {
   }
 
   private beatRows(value: unknown, w: string): Beat['show'] {
-    const show: Beat['show'] = {};
+    const show = Object.create(null) as Beat['show'];
     if (!isObj(value)) return show;
     for (const [nid, rows] of Object.entries(value)) {
       if (!this.isShape(nid) || this.byId.get(nid)!.type === 'group') { this.bad(`${w}.show: unknown card "${nid}"`); continue; }

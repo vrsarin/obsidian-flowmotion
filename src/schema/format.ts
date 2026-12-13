@@ -19,8 +19,10 @@ export function formatSource(source: string): string | undefined {
 }
 
 function formatYaml(source: string): string | undefined {
-  const doc = parseDocument(source, { strict: false, prettyErrors: false });
+  const doc = parseDocument(source, { strict: false, prettyErrors: false, logLevel: 'error' });
   if (doc.errors.length) return undefined;
-  const out = doc.toString({ indent: 2, lineWidth: 0, flowCollectionPadding: true, minContentWidth: 0 });
+  let out: string;
+  // An alias without its anchor is not reported in doc.errors, but cannot be written back.
+  try { out = doc.toString({ indent: 2, lineWidth: 0, flowCollectionPadding: true, minContentWidth: 0 }); } catch { return undefined; }
   return out.endsWith('\n') ? out : `${out}\n`;
 }

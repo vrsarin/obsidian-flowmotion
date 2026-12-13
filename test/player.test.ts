@@ -8,6 +8,12 @@ import { readFileSync } from 'node:fs';
 
 const SRC = 'nodes: [{ id: a }, { id: b }]\nedges: [{ id: e, from: a, to: b }]\nevents: [{ id: p1, type: process, node: a, duration: 1000 }, { id: p2, type: process, node: b, duration: 1000 }]';
 
+/** Right-click the diagram and return the menu item with this label. */
+function menuItem(container: HTMLElement, label: string): HTMLButtonElement {
+  container.querySelector<HTMLElement>('.fm-wrap')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
+  return Array.from(container.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')).find((b) => b.querySelector('.fm-menu-label')?.firstChild?.textContent === label)!;
+}
+
 async function makePlayer(opts = {}) {
   const model = await buildModel(SRC);
   const holder = document.createElement('div');
@@ -121,7 +127,7 @@ describe('mountModel extras', () => {
     const source = readFileSync('examples/scene-presentation.flow', 'utf8').replace('speed: 2500', 'speed: 400');
     const model = await buildModel(`interactive: true\n${source}`);
     const container = document.createElement('div');
-    const mounted = mountModel(container, model, { autoplay: true, controls: true });
+    const mounted = mountModel(container, model, { autoplay: true, controls: 'always' });
     const next = container.querySelector<HTMLButtonElement>('[aria-label="Play next beat"]')!;
     expect(mounted.player.playing).toBe(false);
     expect(frame).toBeUndefined();
@@ -131,11 +137,12 @@ describe('mountModel extras', () => {
     expect(mounted.player.playing).toBe(false);
     next.click();
     expect(mounted.player.playing).toBe(true);
-    expect(next.disabled).toBe(true);
+    expect(next.getAttribute('aria-disabled')).toBe('true');
+    expect(next.disabled).toBe(false);
     for (const t of [100, 200, 300, 400]) frame!(t);
     expect(mounted.player.t).toBe(400);
     expect(mounted.player.playing).toBe(false);
-    expect(next.disabled).toBe(false);
+    expect(next.getAttribute('aria-disabled')).toBe('false');
     next.click();
     for (const t of [100, 200, 300, 400]) frame!(t);
     expect(mounted.player.t).toBe(800);
@@ -145,10 +152,13 @@ describe('mountModel extras', () => {
     frame!(100);
     expect(mounted.player.t).toBe(mounted.player.total);
     expect(mounted.player.playing).toBe(false);
-    expect(next.disabled).toBe(true);
-    container.querySelector<HTMLButtonElement>('[aria-label="Reset"]')!.click();
+    expect(next.getAttribute('aria-label')).toBe('Restart');
+    next.click();
     expect(mounted.player.t).toBe(0);
-    expect(next.disabled).toBe(false);
+    expect(mounted.player.playing).toBe(true);
+    mounted.player.pause();
+    expect(next.getAttribute('aria-label')).toBe('Play next beat');
+    expect(container.querySelector('.fm-beat')!.textContent).toMatch(/^Beat 1 of \d+$/);
     mounted.destroy();
   });
 
@@ -175,7 +185,7 @@ describe('mountModel extras', () => {
     });
     vi.useFakeTimers();
     const mounted = mountModel(container, model, { autoplay: false, theme: 'dark' });
-    container.querySelector<HTMLButtonElement>('[aria-label="Export animated SVG"]')!.click();
+    menuItem(container, 'Export animated SVG').click();
     expect(click).toHaveBeenCalledOnce();
     const blob = createUrl.mock.calls[0]![0] as Blob;
     expect(blob.type).toBe('image/svg+xml');
@@ -193,7 +203,7 @@ describe('mountModel extras', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const container = document.createElement('div');
     const mounted = mountModel(container, await buildModel(SRC), { autoplay: false });
-    container.querySelector<HTMLButtonElement>('[aria-label="Export animated SVG"]')!.click();
+    menuItem(container, 'Export animated SVG').click();
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('download unavailable');
     expect(console.error).toHaveBeenCalled();
     mounted.destroy();
@@ -209,7 +219,7 @@ describe('mountModel extras', () => {
     vi.useFakeTimers();
     const mounted = mountModel(container, model, { autoplay: false });
     try {
-      container.querySelector<HTMLButtonElement>('[aria-label="Export animated SVG"]')!.click();
+      menuItem(container, 'Export animated SVG').click();
       const svg = await (createUrl.mock.calls[0]![0] as Blob).text();
       expect(svg).toMatch(/\.fm-pkt-box\{fill:(?:#7b2363|rgb\(123, 35, 99\))\}/);
       expect(svg).not.toContain('--interactive-accent');
@@ -221,7 +231,7 @@ describe('mountModel extras', () => {
     }
   });
 
-  it('wires step buttons, speed, background picker and observers', async () => {
+  it('wires beat buttons, speed and observers', async () => {
     const model = await buildModel(SRC);
     const container = document.createElement('div');
     const observed: any[] = [];
@@ -229,20 +239,25 @@ describe('mountModel extras', () => {
     vi.stubGlobal('IntersectionObserver', class { constructor(cb: typeof ioCb) { ioCb = cb; } observe(e: any) { observed.push(e); } disconnect() {} });
     const raf = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1);
     vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
-    const onPaper = vi.fn();
-    const m = mountModel(container, { ...model, backdrop: '<g/>', view: { ...model.view, paper: 'none', controlsPosition: 'bottom' } } as never, { autoplay: true, controls: true, onPaper, paperChoice: 'dark' });
+    const m = mountModel(container, { ...model, view: { ...model.view, controlsPosition: 'bottom' } } as never, { autoplay: true, controls: 'always' });
     expect(raf).toHaveBeenCalled();
     expect(container.querySelector('[aria-label="Play next beat"]')).toBeNull();
-    for (const l of ['Step forward', 'Step back', 'Reset', 'Replay']) container.querySelector<HTMLButtonElement>(`button[aria-label="${l}"]`)!.click();
+    const next = container.querySelector<HTMLButtonElement>('button[aria-label="Next beat"]')!;
+    const prev = container.querySelector<HTMLButtonElement>('button[aria-label="Previous beat"]')!;
+    m.player.pause();
+    m.player.seek(0);
+    next.click();
+    expect(m.player.t).toBeGreaterThan(0);
+    prev.click();
+    expect(m.player.t).toBe(0);
+    // Clicking the drawing no longer toggles playback.
     container.querySelector('svg')!.dispatchEvent(new Event('click'));
+    expect(m.player.playing).toBe(false);
     const speed = container.querySelector<HTMLSelectElement>('select[aria-label="Speed"]')!;
+    expect(Array.from(speed.options).map((o) => o.value)).toEqual(['0.5', '1', '1.5', '2']);
     speed.value = '2'; speed.dispatchEvent(new Event('change'));
     expect(m.player.speed).toBe(2);
-    const sel = container.querySelector<HTMLSelectElement>('select[aria-label="Drawing background"]')!;
-    expect(sel.value).toBe('dark');
-    sel.value = 'light'; sel.dispatchEvent(new Event('change'));
-    expect(onPaper).toHaveBeenCalledWith('light');
-    expect(container.querySelector('.fm-bar-bottom')).not.toBeNull();
+    expect(container.querySelector('.fm-card-footer .fm-player')).not.toBeNull();
     m.player.play();
     ioCb!([{ isIntersecting: false }]);
     expect(m.player.playing).toBe(false);
@@ -252,26 +267,25 @@ describe('mountModel extras', () => {
     m.destroy();
   });
 
-  it('handles full screen mode changes', async () => {
+  it('handles full screen from the card header', async () => {
     const model = await buildModel('nodes: [{ id: a }]');
     const container = document.createElement('div');
     const m = mountModel(container, model, { autoplay: false });
-    const wrap = container.querySelector<HTMLElement>('.fm-wrap')!;
-    const mode = container.querySelector<HTMLSelectElement>('select[aria-label="Screen mode"]')!;
-    mode.value = 'full'; mode.dispatchEvent(new Event('change')); // no requestFullscreen in happy-dom? falls back
-    wrap.requestFullscreen = () => Promise.reject(new Error('no'));
-    mode.value = 'full'; mode.dispatchEvent(new Event('change'));
+    const card = container.querySelector<HTMLElement>('.fm-card')!;
+    const full = container.querySelector<HTMLButtonElement>('button[aria-label="Full screen"]')!;
+    const request = vi.fn().mockRejectedValue(new Error('no'));
+    card.requestFullscreen = request;
+    full.click();
     await Promise.resolve(); await Promise.resolve();
-    expect(mode.value).toBe('fit');
-    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => wrap });
-    document.dispatchEvent(new Event('fullscreenchange'));
-    expect(mode.value).toBe('full');
+    expect(request).toHaveBeenCalledOnce();
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => card });
     const exit = vi.fn().mockResolvedValue(undefined);
     (document as unknown as { exitFullscreen: any }).exitFullscreen = exit;
-    mode.value = 'normal'; mode.dispatchEvent(new Event('change'));
+    full.click();
     expect(exit).toHaveBeenCalled();
     Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => null });
-    document.dispatchEvent(new Event('fullscreenchange'));
+    container.querySelector<HTMLButtonElement>('button[aria-label="Fit to card"]')!.click();
+    expect(m.fitted).toBe(false);
     m.destroy();
   });
 
@@ -288,7 +302,7 @@ describe('mountModel extras', () => {
     const m = mountModel(container, model, { height: '60vh' });
     expect(container.querySelector('.fm-in-slide')).not.toBeNull();
     expect(m.player.t).toBe(m.player.total);
-    expect(container.querySelector('select[aria-label="Screen mode"] option[value="normal"]')).toBeNull();
+    expect(container.querySelector('.fm-zoom')).toBeNull(); // slides always fit
     window.dispatchEvent(new Event('resize'));
     const m2 = mountModel(container, model, { height: '300px' });
     const m3 = mountModel(container, model, {});

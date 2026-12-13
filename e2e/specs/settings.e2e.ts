@@ -1,12 +1,5 @@
 import { browser, expect } from "@wdio/globals";
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // Settings page tests. Each test starts from a fresh copy of the vault (default settings).
@@ -150,23 +143,6 @@ async function waitForSavedSetting(
   );
 }
 
-async function noticeTexts(): Promise<string[]> {
-  const notices = await browser.$$(".notice");
-  const texts: string[] = [];
-  for (const notice of notices) texts.push(await notice.getText());
-  return texts;
-}
-
-async function waitForNotice(fragment: string, timeout = 5000): Promise<void> {
-  await browser.waitUntil(
-    async () => (await noticeTexts()).some((t) => t.includes(fragment)),
-    {
-      timeout,
-      timeoutMsg: `no notice containing "${fragment}"`,
-    },
-  );
-}
-
 describe("FlowMotion settings page", () => {
   beforeEach(async () => {
     await browser.reloadObsidian({ vault: "e2e/vaults/simple" });
@@ -178,51 +154,33 @@ describe("FlowMotion settings page", () => {
       await openSettings();
       for (const name of [
         "Autoplay",
-        "draw.io background in light mode",
-        "draw.io background in dark mode",
         "Default speed",
         "Playback controls",
+        "View switcher",
       ]) {
         await setting(name);
       }
     });
 
-    it("shows the optional add-ons group with its heading and the draw.io toggle", async () => {
+    it("offers auto-hide, always visible and hidden for playback controls, defaulting to auto-hide", async () => {
       await openSettings();
-      const heading = await browser.$(
-        ".vertical-tab-content .setting-item-heading .setting-item-name",
-      );
-      await expect(heading).toHaveText("Optional add-ons");
-      await setting("Add-on files");
-      await setting("draw.io editor");
-    });
-
-    it("explains that Monaco is bundled and draw.io files are managed on demand", async () => {
-      await openSettings();
-      const item = await setting("Add-on files");
-      const desc = await item.$(".setting-item-description").getText();
-      expect(desc).toContain("code editor is bundled with FlowMotion");
-      expect(desc).toContain("draw.io files are downloaded when enabled");
-      expect(desc).toContain("deleted when disabled");
-    });
-
-    it("has no toggle or dropdown on the playback-controls row", async () => {
-      await openSettings();
-      const item = await setting("Playback controls");
-      expect(await item.$(".checkbox-container").isExisting()).toBe(false);
-      expect(await item.$("select").isExisting()).toBe(false);
+      expect(await dropdownOptions("Playback controls")).toEqual(["auto", "always", "hidden"]);
+      expect(await dropdownValue("Playback controls")).toBe("auto");
     });
   });
 
   describe("autoplay", () => {
-    it("is on by default", async () => {
+    it("is off by default", async () => {
       await openSettings();
-      expect(await toggleIsOn("Autoplay")).toBe(true);
-      expect((await pluginSettings()).autoplay).toBe(true);
+      expect(await toggleIsOn("Autoplay")).toBe(false);
+      expect((await pluginSettings()).autoplay).toBe(false);
     });
 
     it("turns off, saves to disk, and shows the change on reopen", async () => {
       await openSettings();
+      // Autoplay is off by default, so turn it on first. Turning an already-off
+      // toggle off changes nothing and writes nothing to disk.
+      await setToggle("Autoplay", true);
       await setToggle("Autoplay", false);
       expect((await pluginSettings()).autoplay).toBe(false);
 
@@ -238,7 +196,6 @@ describe("FlowMotion settings page", () => {
 
     it("turns back on", async () => {
       await openSettings();
-      await setToggle("Autoplay", false);
       await setToggle("Autoplay", true);
       expect((await pluginSettings()).autoplay).toBe(true);
     });
@@ -277,231 +234,6 @@ describe("FlowMotion settings page", () => {
     });
   });
 
-  describe("draw.io background", () => {
-    it("light mode defaults to light and offers the paper options", async () => {
-      await openSettings();
-      expect(await dropdownValue("draw.io background in light mode")).toBe(
-        "light",
-      );
-      const options = await dropdownOptions("draw.io background in light mode");
-      expect(options.length).toBeGreaterThan(1);
-      expect(options).toContain("light");
-      expect(options).toContain("dark");
-      expect(options).toContain("none");
-    });
-
-    it("dark mode defaults to dark", async () => {
-      await openSettings();
-      expect(await dropdownValue("draw.io background in dark mode")).toBe(
-        "dark",
-      );
-    });
-
-    it("light mode choice saves", async () => {
-      await openSettings();
-      await setDropdown("draw.io background in light mode", "none");
-      expect((await pluginSettings()).paperLight).toBe("none");
-    });
-
-    it("dark mode choice saves independently of light mode", async () => {
-      await openSettings();
-      await setDropdown("draw.io background in dark mode", "none");
-      expect((await pluginSettings()).paperDark).toBe("none");
-      expect((await pluginSettings()).paperLight).toBe("light");
-    });
-  });
-
-  describe("add-ons", () => {
-    it("draw.io editor is off by default and shows not installed", async () => {
-      await openSettings();
-      expect(await toggleIsOn("draw.io editor")).toBe(false);
-      await browser.waitUntil(
-        async () =>
-          (await (await setting("draw.io editor")).getText()).includes(
-            "Status: not installed.",
-          ),
-        {
-          timeout: 5000,
-          timeoutMsg: 'draw.io status did not say "not installed"',
-        },
-      );
-    });
-
-    it("turning draw.io on downloads it and turning it off deletes it", async function () {
-      this.timeout(180000);
-      const dir = join(
-        await vaultPath(),
-        ".obsidian",
-        "plugins",
-        "flowmotion",
-        "drawio",
-      );
-      await openSettings();
-      await setToggle("draw.io editor", true);
-      await waitForNotice("the draw.io editor add-on is installed", 120000);
-      expect(existsSync(join(dir, "index.html"))).toBe(true);
-      expect((await pluginSettings()).drawioEnabled).toBe(true);
-      await browser.waitUntil(
-        async () =>
-          (await (await setting("draw.io editor")).getText()).includes(
-            "Status: installed.",
-          ),
-        { timeout: 5000, timeoutMsg: 'draw.io status did not say "installed"' },
-      );
-      await setToggle("draw.io editor", false);
-      await waitForNotice("the draw.io editor add-on was removed");
-      expect(existsSync(dir)).toBe(false);
-      expect((await pluginSettings()).drawioEnabled).toBe(false);
-      await browser.waitUntil(
-        async () =>
-          (await (await setting("draw.io editor")).getText()).includes(
-            "Status: not installed.",
-          ),
-        {
-          timeout: 5000,
-          timeoutMsg: 'draw.io status did not say "not installed"',
-        },
-      );
-    });
-
-    it("turning draw.io on does not download again when its files are already installed", async () => {
-      const base = await vaultPath();
-      const dir = join(base, ".obsidian", "plugins", "flowmotion", "drawio");
-      mkdirSync(dir, { recursive: true });
-      writeFileSync(
-        join(dir, "index.html"),
-        "<!doctype html><title>stub</title>",
-      );
-      await browser.reloadObsidian({ vault: base, copy: false });
-      mainWindow = await browser.getWindowHandle();
-      await openSettings();
-      await browser.waitUntil(
-        async () =>
-          (await (await setting("draw.io editor")).getText()).includes(
-            "Status: installed.",
-          ),
-        { timeout: 5000, timeoutMsg: 'draw.io status did not say "installed"' },
-      );
-      await setToggle("draw.io editor", true);
-      await waitForNotice("the draw.io editor add-on is installed");
-      expect(readFileSync(join(dir, "index.html"), "utf8")).toContain("stub");
-      await setToggle("draw.io editor", false);
-      await waitForNotice("the draw.io editor add-on was removed");
-      expect(existsSync(dir)).toBe(false);
-    });
-
-    it("the Rich Code Editor is bundled and CodeMirror remains the default", async () => {
-      await openSettings();
-      const rich = "Rich Code Editor (Monaco)";
-      expect(await toggleIsOn(rich)).toBe(false);
-      await browser.waitUntil(
-        async () =>
-          (await (await setting(rich)).getText()).includes(
-            "Status: installed.",
-          ),
-        {
-          timeout: 5000,
-          timeoutMsg: 'Rich Code Editor status did not say "installed"',
-        },
-      );
-      expect((await pluginSettings()).codeEditor).toBe(false);
-      expect(
-        existsSync(
-          join(
-            await vaultPath(),
-            ".obsidian",
-            "plugins",
-            "flowmotion",
-            "monaco",
-          ),
-        ),
-      ).toBe(false);
-    });
-
-    it("mounts bundled Monaco, renders an opaque context menu, and preserves the host AMD loader", async () => {
-      await inMainWindow(async () => {
-        await browser.executeObsidian(async ({ plugins }) => {
-          const plugin = (
-            plugins as unknown as Record<
-              string,
-              {
-                loader: {
-                  acquire(): Promise<{
-                    mount(h: HTMLElement, o: unknown): { dispose(): void };
-                  }>;
-                  release(): void;
-                };
-              }
-            >
-          ).flowmotion!;
-          const hostWindow = window as Window & { require?: unknown };
-          const hostRequire = hostWindow.require;
-          const api = await plugin.loader.acquire();
-          if (hostWindow.require !== hostRequire)
-            throw new Error("Monaco replaced the host's window.require");
-          const host = document.body.createDiv();
-          host.id = "fm-monaco-test";
-          host.style.cssText =
-            "position:fixed;top:20px;left:20px;z-index:10000;width:400px;height:200px";
-          const handle = api.mount(host, {
-            value: "nodes: []",
-            dark: true,
-            colors: {
-              bg: "#252525",
-              fg: "#eeeeee",
-              muted: "#888888",
-              border: "#cccccc",
-              accent: "#7700ff",
-              font: "monospace",
-            },
-            onChange() {},
-          });
-          host.addEventListener(
-            "fm-test-dispose",
-            () => {
-              try {
-                plugin.loader.release();
-                host.dataset.cleanup = [
-                  !host.querySelector(".monaco-editor"),
-                ].join("/");
-              } finally {
-                handle.dispose();
-              }
-            },
-            { once: true },
-          );
-        });
-        try {
-          const token = await browser.$(
-            "#fm-monaco-test .view-line > span > span:first-child",
-          );
-          await token.waitForDisplayed();
-          await token.click({ button: "right" });
-          const colors = await browser.executeObsidian(() => {
-            const selector = ".monaco-menu-container .monaco-scrollable-element";
-            const menu =
-              document.querySelector(selector) ??
-              Array.from(document.querySelectorAll(".shadow-root-host"))
-                .map((root) => root.shadowRoot?.querySelector(selector))
-                .find(Boolean);
-            if (!menu) return "Monaco did not open its context menu";
-            const style = getComputedStyle(menu);
-            return `${style.backgroundColor} / ${style.color}`;
-          });
-          expect(colors).toBe("rgb(37, 37, 37) / rgb(238, 238, 238)");
-        } finally {
-          const cleanup = await browser.executeObsidian(() => {
-            const host = document.getElementById("fm-monaco-test");
-            host?.dispatchEvent(new Event("fm-test-dispose"));
-            host?.remove();
-            return host?.dataset.cleanup;
-          });
-          expect(cleanup).toBe("true");
-        }
-      });
-    });
-  });
-
   describe("persistence", () => {
     it("waits for a partially written settings file to become valid", async () => {
       const base = await vaultPath();
@@ -519,36 +251,19 @@ describe("FlowMotion settings page", () => {
       await openSettings();
       await setToggle("Autoplay", false);
       await setDropdown("Default speed", "2");
-      await setDropdown("draw.io background in light mode", "none");
-      await setDropdown("draw.io background in dark mode", "light");
       const base = await vaultPath();
       await waitForSavedSetting(base, "speed", 2);
-      await waitForSavedSetting(base, "codeEditor", false);
 
       // The vault is already a temporary copy, so restart it in place.
       await browser.switchToWindow(mainWindow);
       await browser.reloadObsidian({ vault: base, copy: false });
       mainWindow = await browser.getWindowHandle();
 
-      const saved = await pluginSettings();
-      expect(saved).toMatchObject({
-        autoplay: false,
-        speed: 2,
-        paperLight: "none",
-        paperDark: "light",
-        codeEditor: false,
-      });
+      expect(await pluginSettings()).toMatchObject({ autoplay: false, speed: 2 });
 
       await openSettings();
       expect(await toggleIsOn("Autoplay")).toBe(false);
       expect(await dropdownValue("Default speed")).toBe("2");
-      expect(await dropdownValue("draw.io background in light mode")).toBe(
-        "none",
-      );
-      expect(await dropdownValue("draw.io background in dark mode")).toBe(
-        "light",
-      );
-      expect(await toggleIsOn("Rich Code Editor (Monaco)")).toBe(false);
     });
   });
 });

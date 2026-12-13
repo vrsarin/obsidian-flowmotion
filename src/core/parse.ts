@@ -122,7 +122,7 @@ function parseEntities(raw: Obj, lists: RawLists, readers: Readers, bad: Bad): P
 
 function parseYamlSource(source: string): unknown {
   try {
-    return parseYaml(source, { maxAliasCount: 20, strict: true });
+    return parseYaml(source, { maxAliasCount: 20, logLevel: 'error', strict: true });
   } catch (error) {
     throw new DiagramError([`YAML error: ${(error as Error).message.split('\n')[0]}`]);
   }

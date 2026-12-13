@@ -23,8 +23,8 @@ Set `ACT_NODE=22.x` to test another Node version. Run `make ci-all` for both.
    git push origin 0.1.1
    ```
 
-4. The workflow checks that the tag matches `manifest.json`, runs lint and tests, builds, attests, and publishes the release with `main.js`, `manifest.json`, `styles.css`, and `flowmotion-addons.zip`.
-5. Open the release on GitHub and confirm the four assets are there.
+4. The workflow checks that the tag matches `manifest.json`, runs lint and tests, builds, attests, and publishes the release with `main.js`, `manifest.json`, and `styles.css`.
+5. Open the release on GitHub and confirm the three assets are there.
 
 Obsidian rules: the tag must equal the manifest version, and the release must be published, not a draft. Do not change an existing tag. Make a new version.
 

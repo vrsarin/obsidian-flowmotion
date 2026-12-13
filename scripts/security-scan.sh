@@ -44,9 +44,14 @@ snyk)
 sonar)
   [[ -n "${SONAR_TOKEN:-}" ]] || skip "SONAR_TOKEN not set"
   rm -f "$OUT/sonar-issues.json"
+  # Fresh coverage for the upload: an old or missing lcov.info would misreport it.
+  npm run test:coverage >"$OUT/coverage.txt" 2>&1 || {
+    echo "tests or coverage thresholds failed; nothing uploaded (see $OUT/coverage.txt)" >&2
+    exit 1
+  }
   scanner=(sonar-scanner); command -v sonar-scanner >/dev/null || scanner=(npx --yes @sonar/scan)
   "${scanner[@]}" -Dsonar.host.url="$SONAR_HOST" -Dsonar.organization="$SONAR_ORG" \
-    -Dsonar.projectKey="$SONAR_PROJECT" -Dsonar.sources=src -Dsonar.branch.name="$SONAR_BRANCH" \
+    -Dsonar.projectKey="$SONAR_PROJECT" -Dsonar.branch.name="$SONAR_BRANCH" \
     -Dsonar.qualitygate.wait=true >"$OUT/sonar-scan.txt" 2>&1
   rc=$?
   tail -n 5 "$OUT/sonar-scan.txt"
@@ -61,6 +66,10 @@ sonar)
       echo "could not fetch Sonar issues" >&2
       exit 1
     }
+  coverage=$(curl -fsS -H "Authorization: Bearer $SONAR_TOKEN" \
+    "$SONAR_HOST/api/measures/component?component=$SONAR_PROJECT&branch=$SONAR_BRANCH&metricKeys=coverage" |
+    sed -n 's/.*"value":"\([0-9.]*\)".*/\1/p')
+  echo "SonarCloud coverage on $SONAR_BRANCH: ${coverage:-not reported}${coverage:+%}"
   exit $rc
   ;;
 aikido)

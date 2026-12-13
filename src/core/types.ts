@@ -41,13 +41,8 @@ export interface EventDef {
 export interface AnimationDef { autoplay: boolean; loop: boolean; speed: number }
 /** Time-axis diagrams: each node id maps to its span in days from the project start. */
 export interface GanttDef { startDay: number; tasks: Record<string, { start: number; end: number; milestone?: boolean }>; title?: string }
-/** Imported diagrams (draw.io) keep their own coordinates: boxes by id, plus interior waypoints per flow. */
-export interface FixedLayout { nodes: Record<string, { x: number; y: number; w: number; h: number }>; groups: Record<string, { x: number; y: number; w: number; h: number }>; routes: Record<string, { x: number; y: number }[]>;
-  /** Draw.io SVG imports: minimum drawn x/y of the diagram, and each flow's connector cell id. */
-  offset?: { x: number; y: number }; edgeCell?: Record<string, string> }
 export interface Diagram {
   gantt?: GanttDef;
-  fixed?: FixedLayout;
   view?: import("./view").View;
   id: string;
   direction: Direction;

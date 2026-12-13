@@ -30,7 +30,7 @@ help:
 	@echo "  make security           Run all scanners, then print a findings summary"
 	@echo "  make security-semgrep   Semgrep only (no account needed)"
 	@echo "  make security-snyk      Snyk dependencies and code"
-	@echo "  make security-sonar     SonarCloud analysis on branch SONAR_BRANCH=local-scan"
+	@echo "  make security-sonar     Tests with coverage, then SonarCloud on SONAR_BRANCH=local-scan"
 	@echo "  make security-aikido    Aikido local scanner"
 	@echo "  make security-summary   Re-print the summary of the last run"
 	@echo ""

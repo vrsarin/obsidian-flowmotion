@@ -66,11 +66,14 @@ function addTimelineItem(frame: Frame, model: Model, item: Item, time: number): 
 }
 
 /** Pure: the full visual state at simulated time t (ms). Used by the DOM player, the string renderer and tests. */
+/** Keyed by ids from the diagram source, where "__proto__" or "constructor" are ordinary names. */
+const byId = <T>() => Object.create(null) as Record<string, T>;
+
 export function frameAt(m: Model, t: number): Frame {
-  const nodes: Frame['nodes'] = {};
+  const nodes: Frame['nodes'] = byId();
   const presentation = presentationAt(m, t);
   for (const n of m.layout.nodes) nodes[n.id] = nodePresentation(presentation, n.id).highlight === false ? 'idle' : nodeStateAt(m.timeline, n.id, t);
-  const f: Frame = { nodes, bars: {}, packets: {}, shows: {}, edges: {}, captions: {}, presentation };
+  const f: Frame = { nodes, bars: byId(), packets: byId(), shows: byId(), edges: byId(), captions: byId(), presentation };
   for (const item of m.timeline.items) addTimelineItem(f, m, item, t);
   return f;
 }

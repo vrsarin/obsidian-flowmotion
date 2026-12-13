@@ -17,8 +17,6 @@ export interface Layout {
   /** Time axis: vertical gridlines with labels along the top. */
   axis?: { ticks: { x: number; label: string }[]; top: number; bottom: number; title?: string };
   width: number; height: number;
-  /** Fixed layouts: diagram coordinates of this layout's top-left corner. */
-  origin?: { x: number; y: number };
   nodes: LaidNode[]; groups: LaidGroup[]; edges: LaidEdge[];
   /** Storyboard chrome: step label baseline and caption block. */
   story?: { headerY: number; captionY: number; captionW: number; captionH: number; contentTop: number; contentBottom: number };

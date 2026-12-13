@@ -21,6 +21,6 @@ describe('plugin lifecycle', () => {
     const tab = (plugin as unknown as { settingTabs: { display(): void; containerEl: HTMLElement }[] }).settingTabs[0]!;
     expect(tab).toBeDefined();
     expect(() => tab.display()).not.toThrow();
-    expect(tab.containerEl.textContent).toContain('Optional add-ons');
+    expect(tab.containerEl.textContent).toContain('Upgrade to v2.0.0');
   });
 });

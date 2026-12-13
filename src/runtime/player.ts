@@ -62,7 +62,8 @@ export class Player {
   seek(t: number) { this.stopAt = undefined; this.t = Math.min(this.total, Math.max(0, t)); this.render(); this.opts.onUpdate?.(); }
 
   playNext(instant = false) {
-    if (this.playing || this.t >= this.total) return;
+    if (this.playing) return;
+    if (this.t >= this.total) this.seek(0);
     const captions = this.model.timeline.items.filter((item) => item.type === 'caption' && !item.skipped);
     const boundaries = captions.length ? [...captions.map((item) => item.start), this.total] : this.model.timeline.boundaries;
     const target = boundaries.find((time) => time > this.t + 1e-6) ?? this.total;

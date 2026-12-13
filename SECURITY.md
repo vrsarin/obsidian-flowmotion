@@ -16,7 +16,7 @@ You can expect an acknowledgment within a week. We will agree on a fix and a rel
 
 ## Scope notes
 
-FlowMotion runs in Obsidian and does not send data over the network. The optional draw.io add-on starts a local server on `127.0.0.1` on desktop only. It serves files from the add-on folder and accepts GET requests only.
+FlowMotion runs in Obsidian and does not send data over the network. It starts no local server.
 
 ## Dependency finding triage
 

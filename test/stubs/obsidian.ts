@@ -85,9 +85,16 @@ export class FileSystemAdapter {
 export class TextFileView extends Component {
   contentEl = document.createElement('div'); file: TFile | null = null; actions: string[] = []; saved = 0;
   constructor(public leaf: unknown) { super(); }
-  addAction(icon: string) { this.actions.push(icon); }
+  addAction(icon: string, title = '', cb: () => void = () => {}) {
+    this.actions.push(icon);
+    const el = document.createElement('a');
+    el.setAttribute('aria-label', title);
+    el.addEventListener('click', cb);
+    return el;
+  }
   requestSave() { this.saved++; }
   async save() { this.saved++; }
+  async onUnloadFile(_file: unknown) { await this.save(); }
 }
 export class Modal {
   containerEl = document.createElement('div'); modalEl = document.createElement('div'); contentEl = document.createElement('div');

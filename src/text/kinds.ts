@@ -14,6 +14,9 @@ class Builder {
   flows: FlowDef[] = [];
   groups = new Map<string, GroupDef>();
   private n = 0;
+  /** Source lines of references that can only be checked once everything is declared. */
+  readonly groupRefs: [string, number][] = [];
+  private readonly flowLines = new Map<string, number>();
   constructor(public readonly problems: TextProblem[]) {}
   bad(line: number, message: string) { if (this.problems.length < 30) this.problems.push({ line, message }); }
   fresh(prefix: string) { return `${prefix}${++this.n}`; }
@@ -28,9 +31,10 @@ class Builder {
     }
     return cur;
   }
-  link(from: string, to: string, o: { text?: string; line?: Line; head?: End; tail?: End; headLabel?: string; tailLabel?: string } = {}) {
+  link(from: string, to: string, o: { text?: string; line?: Line; head?: End; tail?: End; headLabel?: string; tailLabel?: string; at?: number } = {}) {
     let id = `${from}_${to}`, k = 1;
     while (this.flows.some((f) => f.id === id)) id = `${from}_${to}_${++k}`;
+    if (o.at !== undefined) this.flowLines.set(id, o.at);
     this.flows.push({
       id, from, to, payload: o.text, curve: false,
       ...(o.line && o.line !== 'solid' && { line: o.line }), ...(o.head && o.head !== 'arrow' && { head: o.head }),
@@ -38,8 +42,27 @@ class Builder {
     });
   }
   group(id: string, label: string, parent?: string) { this.groups.set(id, { id, label, ...(parent && { parent }) }); }
+  /** ELK fails with an internal error on a dangling or circular reference, so name it here. */
+  private checkReferences() {
+    const known = (id: string) => this.nodes.has(id) || this.groups.has(id);
+    for (const f of this.flows) for (const end of [f.from, f.to]) {
+      if (!known(end)) this.bad(this.flowLines.get(f.id) ?? 1, `"${end}" is connected but never declared.`);
+    }
+    const lineOf = (id: string) => this.groupRefs.find(([ref]) => ref === id)?.[1] ?? 1;
+    const inside = [...this.nodes.values()].map((n) => n.group).concat([...this.groups.values()].map((g) => g.parent));
+    for (const id of new Set(inside)) if (id && !this.groups.has(id)) this.bad(lineOf(id), `Unknown group "${id}". Declare it first.`);
+    for (const g of this.groups.values()) {
+      if (this.nodes.has(g.id)) this.bad(lineOf(g.id), `"${g.id}" is used for both a group and a node.`);
+      const seen = new Set([g.id]);
+      for (let up = g.parent; up; up = this.groups.get(up)?.parent) {
+        if (seen.has(up)) { this.bad(lineOf(up), `Group "${g.id}" is nested inside itself.`); break; }
+        seen.add(up);
+      }
+    }
+  }
   finish(direction: Diagram['direction'], animate: boolean, anim: { speed: number; loop: boolean; autoplay: boolean }, duration: Map<string, number>, fail: Set<string>): Diagram {
     if (this.nodes.size === 0) this.bad(1, 'Define at least one node.');
+    this.checkReferences();
     if (this.nodes.size > LIMITS.nodes) this.bad(1, `At most ${LIMITS.nodes} nodes.`);
     if (this.flows.length > LIMITS.flows) this.bad(1, `At most ${LIMITS.flows} connections.`);
     const events = animate ? deriveEvents([...this.nodes.keys()], this.flows, { duration, fail }) : [];
@@ -817,7 +840,7 @@ class GanttParser {
     const resolver = new SpanResolver(specs, origin, b);
     for (const t of specs) resolver.resolve(t);
     const lo = Math.min(...[...resolver.span.values()].map((v) => v.start));
-    const tasks: GanttDef['tasks'] = {};
+    const tasks = Object.create(null) as GanttDef['tasks'];
     for (const t of specs) {
       const r = resolver.span.get(t.id)!;
       tasks[t.id] = { start: r.start - lo, end: r.end - lo, ...(t.milestone && { milestone: true }) };
@@ -910,7 +933,7 @@ function c4Rel(b: Builder, fn: string, a: string[], bidirectional: boolean, ln: 
   if (a.length < 2) { b.bad(ln, 'Rel needs at least (from, to).'); return; }
   const text = [a[2], a[3] && `[${a[3]}]`].filter(Boolean).join(' ');
   const [from, to] = /Back/i.test(fn) ? [slug(a[1]!), slug(a[0]!)] : [slug(a[0]!), slug(a[1]!)];
-  b.link(from, to, { text: text || undefined, tail: bidirectional ? 'arrow' : undefined });
+  b.link(from, to, { text: text || undefined, tail: bidirectional ? 'arrow' : undefined, at: ln });
 }
 
 function c4StyleKey(kind: string, ext: boolean): string {
@@ -1004,23 +1027,25 @@ class ComponentParser {
 
   // ---- Mermaid architecture
   private architecture(s: string, ln: number): boolean {
-    return this.archGroup(s) || this.archService(s) || this.archLink(s, ln);
+    return this.archGroup(s, ln) || this.archService(s, ln) || this.archLink(s, ln);
   }
 
-  private archGroup(s: string): boolean {
+  private archGroup(s: string, ln: number): boolean {
     const m = /^group\s+(\w+)(?:\(([^)]*)\))?(?:\s*\[([^\]]*)\])?(?:\s*in\s+(\w+))?$/i.exec(s);
     if (!m) return false;
     this.b.group(m[1]!, m[3] ?? m[1]!, m[4]);
+    if (m[4]) this.b.groupRefs.push([m[4], ln]);
     return true;
   }
 
-  private archService(s: string): boolean {
+  private archService(s: string, ln: number): boolean {
     const m = /^(service|junction)\s+(\w+)(?:\(([^)]*)\))?(?:\s*\[([^\]]*)\])?(?:\s*in\s+(\w+))?$/i.exec(s);
     if (!m) return false;
     const junction = m[1]!.toLowerCase() === 'junction';
     const icon = (m[3] ?? '').toLowerCase();
     const shape: Shape | undefined = junction ? 'start' : ICON_SHAPE.find(([re]) => re.test(icon))?.[1];
     this.b.node(m[2]!, junction ? '' : (m[4] ?? m[2]!), shape, m[5]);
+    if (m[5]) this.b.groupRefs.push([m[5], ln]);
     return true;
   }
 
